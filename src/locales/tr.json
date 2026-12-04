@@ -1080,7 +1080,8 @@
     "captionsModelHint": "Hızlı konuşmada ve art arda tekrarlanan kelimelerde (\"bak bak\") Hızlı model bazen birini yazmaz; Daha doğru model bunları yakalar.",
     "textStyleRichHint": "Bu yazı bir altyazı stili kullanıyor. Aşağıdan bir stil seçersen altyazı stili kalkar ve seçtiğin uygulanır.",
     "toolZoom": "Yakınlaştır",
-    "zoomNoClip": "Önce zaman çizelgesinde bir klip seç ya da oynatma çizgisini bir klibin üstüne getir."
+    "zoomNoClip": "Önce zaman çizelgesinde bir klip seç ya da oynatma çizgisini bir klibin üstüne getir.",
+    "exportAdvanced": "Gelişmiş ayarlar"
   },
   "tutorial": {
     "label": "Tanıtım turu",

@@ -57,7 +57,7 @@ import {
   setXfadeOn as applyXfadeTo,
   setXfadeSeconds,
 } from "../../lib/editorActions";
-import { isXfadeKind, XFADE_KINDS, XFADE_PRESETS } from "../../lib/xfade";
+import { isXfadeKind, SIMPLE_XFADE_KINDS, XFADE_PRESETS } from "../../lib/xfade";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
 import { refreshPlayback } from "../../lib/sequencePlayer";
@@ -480,10 +480,12 @@ function ClipXfade({ clip }: { clip: SeqClip }) {
   const x = clip.xfade;
   const options = [
     { value: "none", label: t("editor.xfadeNone") },
-    ...XFADE_KINDS.map((kind) => ({
-      value: kind,
-      label: t(`editor.xfadeName.${kind}`),
-    })),
+    ...SIMPLE_XFADE_KINDS.concat(x && !SIMPLE_XFADE_KINDS.includes(x.kind) ? [x.kind] : []).map(
+      (kind) => ({
+        value: kind,
+        label: t(`editor.xfadeName.${kind}`),
+      }),
+    ),
   ];
   return (
     <div className="space-y-2" data-tour="editor-xfade">

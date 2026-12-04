@@ -128,6 +128,19 @@ export const XFADE_DEFAULT_SECONDS = 0.8;
 export const XFADE_RANGE = { min: 0.2, max: 3 };
 export const XFADE_PRESETS = [0.4, 0.8, 1.2, 2];
 
+/** Basit düzenleyicide sunulan geçişler (onlarca tür kafa karıştırıyordu). Eski
+ * projelerdeki öteki türler açılır ve dışa aktarılır; listede yalnızca seçiliyse görünür. */
+export const SIMPLE_XFADE_KINDS: XfadeKind[] = [
+  "fade",
+  "dissolve",
+  "fadeblack",
+  "fadewhite",
+  "slideleft",
+  "wipeleft",
+  "zoomin",
+  "circleopen",
+];
+
 export function isXfadeKind(v: unknown): v is XfadeKind {
   return XFADE_KINDS.includes(v as XfadeKind);
 }

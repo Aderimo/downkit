@@ -400,6 +400,8 @@ test.describe("Proje dosyası", () => {
     await page.getByRole("button", { name: "Proje aç…" }).click();
     await expect(page.locator("[data-clip]")).toHaveCount(2);
     await page.getByRole("button", { name: "Dışa aktar", exact: true }).click();
+    // Çoklu biçim "Gelişmiş ayarlar"ın içinde.
+    await page.getByText("Gelişmiş ayarlar").click();
     const multi = page.locator("[data-multi-format]");
     await expect(multi.getByRole("button", { name: /önizlenen biçim/ })).toBeDisabled();
     await multi.getByRole("button", { name: "Kare gönderi", exact: true }).click();
@@ -462,6 +464,7 @@ test.describe("Proje dosyası", () => {
     expect(saved.exportOptions).toMatchObject({ frame: "16:9", alsoFrames: ["9:16", "1:1"] });
     // Eşitle: önizlenen biçimdeki konum her biçimde kullanılır.
     await page.getByRole("button", { name: "Dışa aktar", exact: true }).click();
+    await page.getByText("Gelişmiş ayarlar").click();
     await multi.getByRole("button", { name: "Yazı konumları bütün biçimlerde aynı olsun" }).click();
     await expect(
       multi.getByRole("button", { name: "Yazı konumları bütün biçimlerde aynı olsun" }),

@@ -1085,7 +1085,8 @@
     "captionsModelHint": "With fast speech and words said twice in a row (\"wait wait\"), the Fast model sometimes writes only one; More accurate catches them.",
     "textStyleRichHint": "This text uses a caption style. Picking a style below removes the caption style and applies yours.",
     "toolZoom": "Zoom",
-    "zoomNoClip": "First select a clip on the timeline, or move the playhead over a clip."
+    "zoomNoClip": "First select a clip on the timeline, or move the playhead over a clip.",
+    "exportAdvanced": "Advanced settings"
   },
   "tutorial": {
     "label": "Welcome tour",

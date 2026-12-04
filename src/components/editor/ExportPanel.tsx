@@ -3,7 +3,7 @@ import { ShareCheck } from "./ShareCheck";
 import { SOCIAL_LUFS } from "../../lib/audioFx";
 import { useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { FileOutput, FolderOpen } from "lucide-react";
+import { ChevronRight, FileOutput, FolderOpen } from "lucide-react";
 import {
   FRAME_SIZES,
   useEditorStore,
@@ -498,75 +498,86 @@ export function ExportPanel() {
               }))}
             />
           </Field>
-          {framed ? <MultiFormatRow /> : null}
+          {/* Dikey kırpmada yüz takibi ve kamera düzenleri görünür kalır. */}
           {framed ? <FrameLayouts sourceAspect={sourceAspect} /> : null}
         </div>
       ) : null}
 
-      {!audio && !gif ? <FastExportRow gpu={gpuEncoder} /> : null}
-      {!gif ? <LoudnessRow /> : null}
-      <ShareCheck />
-      {!gif && texts.some((x) => x.text.trim()) ? (
-        <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--dk-border)] bg-[var(--dk-bg)]/40 px-3 py-2.5">
-          <span className="min-w-0">
-            <span className="block text-sm">{t("editor.subtitleFile")}</span>
-            <span className="block text-[11px] text-[var(--dk-text-muted)]">
-              {t("editor.subtitleFileHint")}
-            </span>
-          </span>
-          <Switch
-            checked={options.subtitleFile}
-            label={t("editor.subtitleFile")}
-            onChange={(subtitleFile) => setOptions({ subtitleFile })}
-          />
-        </label>
-      ) : null}
+      {/* Az kullanılan ayarlar kapalı bir bölümde: ilk bakışta yalnızca hazır
+          ayar, biçim, çerçeve ve dosya adı görünür. */}
+      <details className="group rounded-xl border border-[var(--dk-border)] bg-[var(--dk-bg)]/30">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium select-none">
+          <ChevronRight size={15} className="transition group-open:rotate-90" />
+          {t("editor.exportAdvanced")}
+        </summary>
+        <div className="space-y-4 px-3 pt-1 pb-3">
+          {!audio && framed ? <MultiFormatRow /> : null}
+          {!audio && !gif ? <FastExportRow gpu={gpuEncoder} /> : null}
+          {!gif ? <LoudnessRow /> : null}
+          <ShareCheck />
+          {!gif && texts.some((x) => x.text.trim()) ? (
+            <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--dk-border)] bg-[var(--dk-bg)]/40 px-3 py-2.5">
+              <span className="min-w-0">
+                <span className="block text-sm">{t("editor.subtitleFile")}</span>
+                <span className="block text-[11px] text-[var(--dk-text-muted)]">
+                  {t("editor.subtitleFileHint")}
+                </span>
+              </span>
+              <Switch
+                checked={options.subtitleFile}
+                label={t("editor.subtitleFile")}
+                onChange={(subtitleFile) => setOptions({ subtitleFile })}
+              />
+            </label>
+          ) : null}
 
-      {!multiSource &&
-      !audio &&
-      !gif &&
-      !framed &&
-      !hasTexts &&
-      (!multiple || separate) &&
-      !speedChanged ? (
-        <div className="space-y-2">
-          <p className="text-xs text-[var(--dk-text-muted)]">{t("editor.cutMode")}</p>
-          <Tabs
-            stretch
-            value={options.precise ? "precise" : "fast"}
-            onChange={(mode) => setOptions({ precise: mode === "precise" })}
-            items={[
-              { value: "fast", label: t("trim.fast") },
-              { value: "precise", label: t("trim.precise") },
-            ]}
-          />
-          <p className="text-xs text-[var(--dk-text-muted)]">
-            {options.precise ? t("trim.preciseDesc") : t("trim.fastDesc")}
-          </p>
+          {!multiSource &&
+          !audio &&
+          !gif &&
+          !framed &&
+          !hasTexts &&
+          (!multiple || separate) &&
+          !speedChanged ? (
+            <div className="space-y-2">
+              <p className="text-xs text-[var(--dk-text-muted)]">{t("editor.cutMode")}</p>
+              <Tabs
+                stretch
+                value={options.precise ? "precise" : "fast"}
+                onChange={(mode) => setOptions({ precise: mode === "precise" })}
+                items={[
+                  { value: "fast", label: t("trim.fast") },
+                  { value: "precise", label: t("trim.precise") },
+                ]}
+              />
+              <p className="text-xs text-[var(--dk-text-muted)]">
+                {options.precise ? t("trim.preciseDesc") : t("trim.fastDesc")}
+              </p>
+            </div>
+          ) : null}
+
+          {multiSource && !audio && !gif ? (
+            <p className="text-xs text-[var(--dk-text-muted)]">{t("editor.preciseMultiHint")}</p>
+          ) : null}
+
+          {multiple ? (
+            <label className="flex items-center gap-3 rounded-xl border border-[var(--dk-border)] bg-[var(--dk-bg)]/40 px-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">{t("editor.mergeClips")}</p>
+                <p className="text-xs text-[var(--dk-text-muted)]">
+                  {options.merge
+                    ? t("editor.mergeOn", { count: baseSegments.length })
+                    : t("editor.mergeOff", { count: baseSegments.length })}
+                </p>
+              </div>
+              <Switch
+                checked={options.merge}
+                onChange={(merge) => setOptions({ merge })}
+                label={t("editor.mergeClips")}
+              />
+            </label>
+          ) : null}
         </div>
-      ) : null}
-
-      {multiSource && !audio && !gif ? (
-        <p className="text-xs text-[var(--dk-text-muted)]">{t("editor.preciseMultiHint")}</p>
-      ) : null}
-
-      {multiple ? (
-        <label className="flex items-center gap-3 rounded-xl border border-[var(--dk-border)] bg-[var(--dk-bg)]/40 px-3 py-2.5">
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">{t("editor.mergeClips")}</p>
-            <p className="text-xs text-[var(--dk-text-muted)]">
-              {options.merge
-                ? t("editor.mergeOn", { count: baseSegments.length })
-                : t("editor.mergeOff", { count: baseSegments.length })}
-            </p>
-          </div>
-          <Switch
-            checked={options.merge}
-            onChange={(merge) => setOptions({ merge })}
-            label={t("editor.mergeClips")}
-          />
-        </label>
-      ) : null}
+      </details>
 
       <Field label={separate ? t("editor.namePrefix") : t("editor.fileName")}>
         <input

@@ -8,7 +8,7 @@ import { Captions, Download, FileText, Plus, Sparkles, Trash2, Upload } from "lu
 import { useEditorStore } from "../../store/editorStore";
 import { usePlayerStore } from "../../store/playerStore";
 import {
-  XFADE_KINDS,
+  SIMPLE_XFADE_KINDS,
   XFADE_CATEGORIES,
   xfadeCategory,
   type XfadeCategory,
@@ -178,7 +178,7 @@ export function TransitionsPanel() {
   const [query, setQuery] = useState("");
   const needle = query.trim().toLocaleLowerCase();
   const matches = (name: string) => !needle || name.toLocaleLowerCase().includes(needle);
-  const kinds = XFADE_KINDS.filter(
+  const kinds = SIMPLE_XFADE_KINDS.filter(
     (kind) =>
       (tab === "all" || tab === xfadeCategory(kind)) && matches(t(`editor.xfadeName.${kind}`)),
   );

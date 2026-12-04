@@ -402,7 +402,7 @@ test.describe("Klip Düzenleyici", () => {
     expect(s.effects[0].look?.filter).toBe("vivid");
   });
 
-  test("geçişler: tıklayınca imlece en yakın kesime / klip ucuna konur, işaret başka kesime taşınır, piksel gerçekten pikselleşir", async ({
+  test("geçişler: tıklayınca imlece en yakın kesime / klip ucuna konur, işaret başka kesime taşınır, dönme yönleri açık", async ({
     page,
   }) => {
     await page.goto(`${EDITOR}&select=none`);
@@ -463,18 +463,5 @@ test.describe("Klip Düzenleyici", () => {
     // Dönme yönü iki ayrı kartta, adları açık.
     await expect(page.locator('[data-edge-tile="spin"]')).toContainText("saat yönünde");
     await expect(page.locator('[data-edge-tile="spinCcw"]')).toContainText("saat yönünün tersine");
-    await expect(page.locator('[data-xfade-tile="radialccw"]')).toContainText(
-      "Saat yönünün tersine",
-    );
-    // Piksel kartı üstüne gelince SVG süzgeciyle pikselleşir (bulanık değil).
-    await page.locator('[data-xfade-tile="pixelize"]').hover();
-    await expect
-      .poll(() =>
-        page
-          .locator('[data-xfade-tile="pixelize"] div div')
-          .evaluateAll((els) => els.map((e) => (e as HTMLElement).style.filter).join(" ")),
-      )
-      .toContain('url("#dk-px-');
-    await expect(page.locator("filter#dk-px-8")).toHaveCount(1);
   });
 });
