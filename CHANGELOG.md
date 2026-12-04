@@ -29,6 +29,9 @@ file is the same history for GitHub.
 
 **General**
 
+- One-click updates: "Update now" downloads the new installer (or portable exe), verifies it
+  against the release's SHA256SUMS.txt, closes, updates and reopens; "Open release page" too.
+- Convert: "As video / Extract audio only (MP3…)" choice at the top; clear error for silent videos.
 - Tool downloads: timeouts, retries, streamed to disk, SHA-256 verified; tools in Local app data;
   "Repair tools".
 - Window fits the screen and remembers its position; smaller interface sizes; error boundary;

@@ -31,6 +31,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         'Yakınlaştır aracı ve "Nesneyi takip et": kutuyu bir şeyin üstüne koy, yakınlaştırma onu izlesin',
         'Ayarlar → "Araçları onar"; arayüz boyutuna Küçük / Çok küçük',
         "Pencere ekrana sığar, boyutu ve yeri hatırlanır",
+        'Tek tıkla güncelleme: yeni sürüm gelince "Şimdi güncelle" ile indirilir, doğrulanır ve kurulur; istersen sürüm sayfasını açarsın',
+        'Dönüştür: videodan sesi çıkarmak için üstte "Sadece sesi çıkar (MP3…)" seçeneği',
       ],
       fixed: [
         "Mikrofon sesi bazı bilgisayarlarda kayda girmiyordu (USB, Bluetooth ve sanal mikrofonlarda geç gelen ses atılıyordu)",
@@ -57,6 +59,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         'Zoom tool and "Follow object": put the box on something and the zoom follows it',
         'Settings → "Repair tools"; Small / Extra small interface sizes',
         "The window fits the screen and remembers its size and position",
+        'One-click updates: when a new version is out, "Update now" downloads, verifies and installs it; or open the release page',
+        'Convert: an "Extract audio only (MP3…)" option at the top for pulling the audio out of a video',
       ],
       fixed: [
         "Microphone audio was missing on some PCs (late audio from USB, Bluetooth and virtual mics was dropped)",
