@@ -214,15 +214,54 @@ fn gpu_name(requested: Option<&str>) -> Option<String> {
 }
 
 /// Windows yazı tipi: kalın/normal Segoe UI, yoksa Arial.
-fn font_file(bold: bool) -> Option<PathBuf> {
+/// Yazının harflerini gösterebilen bir Windows yazı tipi. Segoe UI Latin,
+/// Kiril, Yunan, Arap ve İbrani harflerini kapsar; Çince/Japonca/Korece ve Tay
+/// harfleri için o dillerin Windows yazı tipine geçilir (yoksa kutu görünürdü).
+fn font_file(bold: bool, text: &str) -> Option<PathBuf> {
     let fonts = PathBuf::from(std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into()))
         .join("Fonts");
-    let names: &[&str] = if bold {
-        &["segoeuib.ttf", "arialbd.ttf", "segoeui.ttf", "arial.ttf"]
-    } else {
-        &["segoeui.ttf", "arial.ttf"]
+    let has = |ranges: &[(u32, u32)]| {
+        text.chars()
+            .any(|c| ranges.iter().any(|&(a, b)| (a..=b).contains(&(c as u32))))
     };
-    names.iter().map(|n| fonts.join(n)).find(|p| p.exists())
+    let script: &[&str] = if has(&[(0xAC00, 0xD7AF), (0x1100, 0x11FF)]) {
+        &["malgunbd.ttf", "malgun.ttf"]
+    } else if has(&[(0x3040, 0x30FF)]) {
+        &["YuGothB.ttc", "YuGothM.ttc", "msgothic.ttc"]
+    } else if has(&[(0x4E00, 0x9FFF), (0x3400, 0x4DBF)]) {
+        &["msyhbd.ttc", "msyh.ttc", "simsun.ttc"]
+    } else if has(&[(0x0E00, 0x0E7F)]) {
+        &["leelawdb.ttf", "leelawui.ttf", "tahoma.ttf"]
+    } else {
+        &[]
+    };
+    let base: &[&str] = if bold {
+        &[
+            "segoeuib.ttf",
+            "arialbd.ttf",
+            "segoeui.ttf",
+            "arial.ttf",
+            "tahoma.ttf",
+            "verdana.ttf",
+        ]
+    } else {
+        &["segoeui.ttf", "arial.ttf", "tahoma.ttf", "verdana.ttf"]
+    };
+    // Kalın istenmişse dilin kalın dosyası, yoksa normali.
+    let script: Vec<&str> = if bold {
+        script.to_vec()
+    } else {
+        script
+            .iter()
+            .copied()
+            .filter(|n| !n.contains("bd") && !n.contains("GothB"))
+            .collect()
+    };
+    script
+        .iter()
+        .chain(base)
+        .map(|n| fonts.join(n))
+        .find(|p| p.exists())
 }
 
 /// Yazıları dosyaya yazıp drawtext filtrelerini kurar (dosya adı içeriğin özeti:
@@ -235,7 +274,7 @@ async fn text_filters(app: &AppHandle, texts: &[TextOverlay]) -> Result<Vec<Stri
     let dir = paths::cache_dir(app, "edit-text")?;
     let mut filters = Vec::new();
     for overlay in texts {
-        let Some(font) = font_file(overlay.bold) else {
+        let Some(font) = font_file(overlay.bold, &overlay.text) else {
             continue;
         };
         let mut hasher = std::collections::hash_map::DefaultHasher::new();

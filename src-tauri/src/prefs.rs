@@ -56,9 +56,20 @@ pub(crate) fn read_value(app: &tauri::AppHandle, key: &str) -> Option<String> {
 
 /// Önce geçici dosyaya yazılır, sonra asıl dosyanın yerine taşınır: yazma
 /// yarıda kesilse bile eski ayarlar bozulmaz.
+/// Diske yazma ana iş parçacığında yapılmaz: yavaş ya da OneDrive'daki diskte
+/// pencere takılmasın.
 #[tauri::command]
-pub fn prefs_save(app: tauri::AppHandle, data: BTreeMap<String, String>) -> Result<(), AppError> {
-    let path = prefs_path(&app)?;
+pub async fn prefs_save(
+    app: tauri::AppHandle,
+    data: BTreeMap<String, String>,
+) -> Result<(), AppError> {
+    tokio::task::spawn_blocking(move || save_sync(&app, data))
+        .await
+        .map_err(|e| AppError::new("Ayarlar kaydedilemedi.", Some(e.to_string())))?
+}
+
+fn save_sync(app: &tauri::AppHandle, data: BTreeMap<String, String>) -> Result<(), AppError> {
+    let path = prefs_path(app)?;
     let text = serde_json::to_string(&only_ours(data))
         .map_err(|e| AppError::new("Ayarlar kaydedilemedi.", Some(e.to_string())))?;
     let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());

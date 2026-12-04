@@ -321,7 +321,7 @@ pub async fn snip_start(
         .map_err(|e| AppError::new("Görüntü yazılamadı.", Some(e.to_string())))?;
     let image = register(&full, width, height).await?;
 
-    *FROZEN.lock().unwrap() = Some(Frozen {
+    *FROZEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Frozen {
         rgba,
         width,
         height,
@@ -357,12 +357,16 @@ pub async fn snip_start(
 /// Seçim penceresi açılınca bunu sorar.
 #[tauri::command]
 pub fn snip_state() -> Option<SnipState> {
-    FROZEN.lock().unwrap().as_ref().map(|f| SnipState {
-        url: f.url.clone(),
-        width: f.width,
-        height: f.height,
-        mode: f.mode.clone(),
-    })
+    FROZEN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .map(|f| SnipState {
+            url: f.url.clone(),
+            width: f.width,
+            height: f.height,
+            mode: f.mode.clone(),
+        })
 }
 
 /// Görüntü yüklendi: seçim penceresi gösterilir ve odaklanır (Esc çalışsın).
@@ -391,7 +395,7 @@ pub async fn snip_finish(
             }
         });
     }
-    let Some(frozen) = FROZEN.lock().unwrap().take() else {
+    let Some(frozen) = FROZEN.lock().unwrap_or_else(|e| e.into_inner()).take() else {
         return Ok(());
     };
     let Some(rect) = rect.and_then(|r| clamp_rect(r, frozen.width, frozen.height)) else {

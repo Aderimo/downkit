@@ -2,7 +2,7 @@ import type { Job } from "../types/jobs";
 
 const STORAGE_KEY = "downkit.jobs";
 const MAX_SAVED = 100;
-const SAVE_DELAY_MS = 1000;
+const SAVE_DELAY_MS = 3000;
 
 /** Önceki oturumdan kalan dışa aktarımları güvenle geri yükler. Uygulama
  * kapanınca süreçler de kapanır (bkz. Rust `process_guard`): sırada ya da
@@ -52,7 +52,7 @@ export function loadSavedJobs(interruptedMessage: string): Job[] {
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** İlerleme saniyede birkaç kez güncellendiği için yazma bir saniye geciktirilir. */
+/** İlerleme saniyede birkaç kez güncellendiği için yazma birkaç saniye geciktirilir. */
 export function scheduleSaveJobs(jobs: Job[]) {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {

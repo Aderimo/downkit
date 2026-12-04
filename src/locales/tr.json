@@ -319,7 +319,14 @@
     "uiScaleNormal": "Normal",
     "uiScaleLarge": "Büyük",
     "uiScaleXLarge": "Çok büyük",
-    "creditEffectcraft": "Hareketli başlıklar ve Lottie animasyonları"
+    "creditEffectcraft": "Hareketli başlıklar ve Lottie animasyonları",
+    "uiScaleXSmall": "Çok küçük",
+    "uiScaleSmall": "Küçük",
+    "repairTools": "Araçları onar",
+    "repairHint": "İndirme, kayıt ya da dönüştürme hep hata veriyorsa: FFmpeg ve yt-dlp silinip yeniden indirilir.",
+    "repairWorking": "Araçlar yeniden indiriliyor…",
+    "repairDone": "Araçlar yeniden kuruldu.",
+    "repairFailed": "Araçlar indirilemedi. İnternet bağlantını kontrol et."
   },
   "backendError": {
     "botCheck": "Platform bot doğrulaması istiyor. Biraz bekleyip tekrar dene ya da Ayarlar'dan yt-dlp'yi güncelle.",
@@ -2962,5 +2969,11 @@
     "lottie": "Lottie animasyonu aç (.json)",
     "lottieFiles": "Lottie animasyonu",
     "lottieFailed": "Lottie dosyası açılamadı. Gömülü resimli animasyonlar desteklenmez."
+  },
+  "crash": {
+    "title": "Bu sayfada bir sorun çıktı",
+    "body": "Sayfa açılırken beklenmedik bir hata oldu. Yeniden deneyebilir ya da başka bir sayfaya geçebilirsin; hata günlüğe yazıldı.",
+    "retry": "Yeniden dene",
+    "reload": "Programı yenile"
   }
 }

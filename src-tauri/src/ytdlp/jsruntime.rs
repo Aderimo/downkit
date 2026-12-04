@@ -59,20 +59,9 @@ fn download_error(detail: String) -> AppError {
 }
 
 async fn fetch(url: &str) -> Result<Vec<u8>, AppError> {
-    let response = reqwest::get(url)
+    crate::tool_download::fetch_small(url)
         .await
-        .map_err(|e| download_error(e.to_string()))?;
-    if !response.status().is_success() {
-        return Err(download_error(format!(
-            "HTTP {} — {url}",
-            response.status()
-        )));
-    }
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|e| download_error(e.to_string()))?;
-    Ok(bytes.to_vec())
+        .map_err(download_error)
 }
 
 async fn download_deno(exe: &Path) -> Result<(), AppError> {

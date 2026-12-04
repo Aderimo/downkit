@@ -433,6 +433,13 @@ pub async fn start_download(app: AppHandle, request: DownloadRequest) -> Result<
         // `--no-warnings` kullanılmaz: altyazı hatası artık uyarı olarak geliyor
         // ve kullanıcıya bildirmek için okunması gerekiyor.
         "--no-playlist".into(),
+        // Kullanıcının kendi yt-dlp ayar dosyası adları/biçimleri değiştirmesin.
+        "--ignore-config".into(),
+        // Uzun başlıklar derin klasörlerde Windows'un 260 karakter sınırını aşmasın.
+        "--trim-filenames".into(),
+        "150".into(),
+        // Adres seçenek sanılmasın.
+        "--".into(),
         request.url.clone(),
     ]);
 

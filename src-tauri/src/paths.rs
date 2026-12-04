@@ -3,13 +3,25 @@ use tauri::Manager;
 
 use crate::error::AppError;
 
-/// İlk çalıştırmada indirilen araçların (FFmpeg) saklandığı klasör.
+/// İlk çalıştırmada indirilen araçların (FFmpeg, yt-dlp…) saklandığı klasör.
+/// Yerel (Local) veri klasöründedir: araçlar 0,5–1 GB tutabilir; dolaşan
+/// (Roaming) profilde okul/iş yeri bilgisayarlarında oturum açmayı yavaşlatıp
+/// kota hatası veriyordu. Eski yerdeki araçlar bir kez taşınır.
 pub fn bin_dir(app: &tauri::AppHandle) -> Result<PathBuf, AppError> {
     let base = app
         .path()
-        .app_data_dir()
+        .app_local_data_dir()
         .map_err(|e| AppError::new("Uygulama veri klasörü bulunamadı.", Some(e.to_string())))?;
     let dir = base.join("bin");
+    if !dir.exists() {
+        if let Ok(old) = app.path().app_data_dir().map(|d| d.join("bin")) {
+            if old.is_dir() && old != dir {
+                let _ = std::fs::create_dir_all(&base);
+                // Aynı diskte anında taşınır; olmazsa araçlar yeniden indirilir.
+                let _ = std::fs::rename(&old, &dir);
+            }
+        }
+    }
     std::fs::create_dir_all(&dir)
         .map_err(|e| AppError::new("Uygulama veri klasörü oluşturulamadı.", Some(e.to_string())))?;
     Ok(dir)

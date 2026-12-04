@@ -36,7 +36,8 @@ export const SUBTITLE_LANGUAGES: { code: string; label: string }[] = [
 
 export const RATE_LIMITS_KBPS = [null, 1024, 2048, 5120, 10240] as const;
 /** Arayüz boyutu: normal, büyük, çok büyük. */
-export const UI_SCALES = [1, 1.1, 1.25] as const;
+/** Küçük dizüstü ekranları için 0,8 ve 0,9 da var. */
+export const UI_SCALES = [0.8, 0.9, 1, 1.1, 1.25] as const;
 export const DEFAULT_HEIGHTS = [null, 2160, 1440, 1080, 720, 480] as const;
 
 /** Pencere kapatılınca: işlem sürerken tepsiye küçült / her zaman / programı kapat. */

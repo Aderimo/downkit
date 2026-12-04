@@ -145,9 +145,13 @@ export function SettingsScreen() {
                 options={UI_SCALES.map((scale, i) => ({
                   value: scale,
                   label: t(
-                    ["settings.uiScaleNormal", "settings.uiScaleLarge", "settings.uiScaleXLarge"][
-                      i
-                    ],
+                    [
+                      "settings.uiScaleXSmall",
+                      "settings.uiScaleSmall",
+                      "settings.uiScaleNormal",
+                      "settings.uiScaleLarge",
+                      "settings.uiScaleXLarge",
+                    ][i],
                   ),
                 }))}
                 ariaLabel={t("settings.uiScale")}

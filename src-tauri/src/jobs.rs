@@ -20,14 +20,18 @@ pub fn hide_console(command: &mut Command) {
 
 pub fn register(app: &AppHandle, job_id: &str, pid: u32) {
     crate::process_guard::attach(pid);
-    app.state::<AppState>().jobs.lock().unwrap().insert(
-        job_id.to_string(),
-        JobEntry {
-            pid,
-            canceled: false,
-            discard_partial: false,
-        },
-    );
+    app.state::<AppState>()
+        .jobs
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(
+            job_id.to_string(),
+            JobEntry {
+                pid,
+                canceled: false,
+                discard_partial: false,
+            },
+        );
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -59,7 +63,7 @@ pub fn finish(app: &AppHandle, job_id: &str) -> Finished {
 pub async fn cancel(app: &AppHandle, job_id: &str, discard_partial: bool) {
     let pid = {
         let state = app.state::<AppState>();
-        let mut jobs = state.jobs.lock().unwrap();
+        let mut jobs = state.jobs.lock().unwrap_or_else(|e| e.into_inner());
         jobs.get_mut(job_id).map(|entry| {
             entry.canceled = true;
             entry.discard_partial = discard_partial;
@@ -218,7 +222,7 @@ pub async fn replace_pid(app: &AppHandle, job_id: &str, pid: u32) -> bool {
     crate::process_guard::attach(pid);
     let canceled = {
         let state = app.state::<AppState>();
-        let mut jobs = state.jobs.lock().unwrap();
+        let mut jobs = state.jobs.lock().unwrap_or_else(|e| e.into_inner());
         match jobs.get_mut(job_id) {
             Some(entry) => {
                 entry.pid = pid;

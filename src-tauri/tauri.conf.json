@@ -13,17 +13,18 @@
     "windows": [
       {
         "title": "DownKit",
-        "width": 1440,
-        "height": 900,
-        "minWidth": 1100,
-        "minHeight": 700,
+        "width": 1280,
+        "height": 800,
+        "minWidth": 960,
+        "minHeight": 600,
         "center": true,
         "visible": false,
         "theme": "Dark"
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://127.0.0.1:* asset: http://asset.localhost; media-src 'self' data: blob: http://127.0.0.1:* asset: http://asset.localhost; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:* https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'",
+      "devCsp": null
     }
   },
   "bundle": {
@@ -50,6 +51,9 @@
         "headerImage": "../branding/installer-header.bmp",
         "sidebarImage": "../branding/installer-sidebar.bmp",
         "startMenuFolder": "DownKit"
+      },
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
       }
     }
   }

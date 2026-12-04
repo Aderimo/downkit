@@ -84,7 +84,15 @@ async fn ensure_whisper(app: &AppHandle) -> Result<PathBuf, AppError> {
 fn extract_whisper(zip_bytes: &[u8], dest: &Path) -> Result<(), AppError> {
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes))
         .map_err(|e| AppError::new("Altyazı motoru paketi açılamadı.", Some(e.to_string())))?;
-    for i in 0..archive.len() {
+    // Önce DLL'ler, en son exe: çıkarma yarıda kalırsa exe olmaz ve motor
+    // "kurulu" sanılmaz (eskiden DLL'siz exe kalıp altyazı kalıcı bozuluyordu).
+    let mut order: Vec<usize> = (0..archive.len()).collect();
+    order.sort_by_key(|&i| {
+        archive
+            .name_for_index(i)
+            .is_some_and(|n| n.to_ascii_lowercase().ends_with("whisper-cli.exe"))
+    });
+    for i in order {
         let mut entry = archive
             .by_index(i)
             .map_err(|e| AppError::new("Altyazı motoru paketi okunamadı.", Some(e.to_string())))?;
@@ -120,7 +128,8 @@ async fn ensure_model(app: &AppHandle, model: &str) -> Result<PathBuf, AppError>
     if path.exists() {
         return Ok(path);
     }
-    let bytes = tool_download::fetch("whisperModel", &format!("{MODEL_URL}/{file}"))
+    // Belleğe almadan doğrudan diske (yarım kalırsa .part olarak kalır, kullanılmaz).
+    tool_download::fetch_to_file("whisperModel", &format!("{MODEL_URL}/{file}"), &path)
         .await
         .map_err(|detail| {
             AppError::coded(
@@ -129,13 +138,6 @@ async fn ensure_model(app: &AppHandle, model: &str) -> Result<PathBuf, AppError>
                 Some(detail),
             )
         })?;
-    let tmp = path.with_extension("bin.tmp");
-    tokio::fs::write(&tmp, bytes)
-        .await
-        .map_err(|e| AppError::new("Dil modeli diske yazılamadı.", Some(e.to_string())))?;
-    tokio::fs::rename(&tmp, &path)
-        .await
-        .map_err(|e| AppError::new("Dil modeli diske yazılamadı.", Some(e.to_string())))?;
     Ok(path)
 }
 
@@ -309,7 +311,7 @@ pub async fn captions_transcribe(
             .map_err(|e| AppError::new("Altyazı motoru başlatılamadı.", Some(e.to_string())))?;
         if let Some(pid) = child.id() {
             crate::process_guard::attach(pid);
-            *running().lock().unwrap() = Some(pid);
+            *running().lock().unwrap_or_else(|e| e.into_inner()) = Some(pid);
         }
         let mut tail = String::new();
         if let Some(stderr) = child.stderr.take() {
@@ -331,7 +333,11 @@ pub async fn captions_transcribe(
             .wait()
             .await
             .map_err(|e| AppError::new("Altyazı motoru çalışmadı.", Some(e.to_string())))?;
-        let canceled = running().lock().unwrap().take().is_none();
+        let canceled = running()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .is_none();
         let _ = tokio::fs::remove_file(&wav).await;
         if canceled {
             return Err(AppError::coded(
@@ -365,7 +371,7 @@ pub async fn captions_transcribe(
 /// Süren altyazı işini durdurur.
 #[tauri::command]
 pub async fn captions_cancel() {
-    let pid = running().lock().unwrap().take();
+    let pid = running().lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(pid) = pid {
         let mut command = Command::new("taskkill");
         command.args(["/F", "/T", "/PID", &pid.to_string()]);

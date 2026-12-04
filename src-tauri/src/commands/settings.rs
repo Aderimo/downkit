@@ -30,6 +30,19 @@ pub async fn update_ytdlp(app: tauri::AppHandle) -> Result<String, AppError> {
     read_ytdlp_version(&path).await
 }
 
+/// "Araçları onar": indirilen araçlar silinip yeniden indirilir (virüs
+/// programının bozduğu ya da yarım kalmış kopya her işte hata veriyordu).
+#[tauri::command]
+pub async fn tools_repair(app: tauri::AppHandle) -> Result<(), AppError> {
+    let bin = paths::bin_dir(&app)?;
+    for name in ["ffmpeg.exe", "ffprobe.exe", "yt-dlp.exe", "deno.exe"] {
+        let _ = tokio::fs::remove_file(bin.join(name)).await;
+    }
+    crate::ffmpeg::binary::ensure_ffmpeg(&app).await?;
+    ytdlp::binary::ensure_ytdlp(&app).await?;
+    Ok(())
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolVersions {

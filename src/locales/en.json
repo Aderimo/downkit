@@ -324,7 +324,14 @@
     "uiScaleNormal": "Normal",
     "uiScaleLarge": "Large",
     "uiScaleXLarge": "Extra large",
-    "creditEffectcraft": "Motion titles and Lottie animations"
+    "creditEffectcraft": "Motion titles and Lottie animations",
+    "uiScaleXSmall": "Extra small",
+    "uiScaleSmall": "Small",
+    "repairTools": "Repair tools",
+    "repairHint": "If downloads, recording or converting keep failing: FFmpeg and yt-dlp are deleted and downloaded again.",
+    "repairWorking": "Downloading the tools again…",
+    "repairDone": "Tools reinstalled.",
+    "repairFailed": "Couldn't download the tools. Check your internet connection."
   },
   "backendError": {
     "botCheck": "The platform wants a bot check. Wait a bit and try again, or update yt-dlp in Settings.",
@@ -2971,5 +2978,11 @@
     "lottie": "Open Lottie animation (.json)",
     "lottieFiles": "Lottie animation",
     "lottieFailed": "The Lottie file could not be opened. Animations with embedded images are not supported."
+  },
+  "crash": {
+    "title": "Something went wrong on this page",
+    "body": "An unexpected error happened while opening the page. You can try again or switch to another page; the error was written to the log.",
+    "retry": "Try again",
+    "reload": "Reload the app"
   }
 }

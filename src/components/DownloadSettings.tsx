@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Captions, Download, History, Trash2 } from "lucide-react";
+import { Captions, Download, History, Trash2, Wrench } from "lucide-react";
 import {
   DEFAULT_HEIGHTS,
   FILENAME_TEMPLATES,
@@ -10,7 +10,7 @@ import {
 } from "../lib/appSettings";
 import { useHistoryStore } from "../lib/downloadHistory";
 import { useSearchStore } from "../lib/recentSearches";
-import { updateYtdlp, type ToolVersions } from "../lib/tauri-api";
+import { toolsRepair, updateYtdlp, type ToolVersions } from "../lib/tauri-api";
 import { useWorkspaceStore } from "../store/workspaceStore";
 import { AUDIO_FORMATS, VIDEO_FORMATS, isAudioFormat, type OutputFormat } from "../types/media";
 import { Button } from "./ui/Button";
@@ -252,6 +252,17 @@ export function YtdlpRows({
   const { t, i18n } = useTranslation();
   const settings = useSettingsStore();
   const [status, setStatus] = useState<"idle" | "updating" | "error">("idle");
+  const [repair, setRepair] = useState<"idle" | "working" | "done" | "error">("idle");
+
+  async function repairNow() {
+    setRepair("working");
+    try {
+      await toolsRepair();
+      setRepair("done");
+    } catch {
+      setRepair("error");
+    }
+  }
 
   async function updateNow() {
     setStatus("updating");
@@ -288,6 +299,28 @@ export function YtdlpRows({
         </Button>
       </Row>
       <Row label="Deno" hint={tools?.deno ?? t("settings.denoNotInstalled")} />
+      <Row
+        label={t("settings.repairTools")}
+        hint={
+          repair === "working"
+            ? t("settings.repairWorking")
+            : repair === "done"
+              ? t("settings.repairDone")
+              : repair === "error"
+                ? t("settings.repairFailed")
+                : t("settings.repairHint")
+        }
+      >
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<Wrench size={14} />}
+          onClick={() => void repairNow()}
+          disabled={repair === "working"}
+        >
+          {t("settings.repairTools")}
+        </Button>
+      </Row>
       <ToggleRow
         label={t("settings.autoUpdateYtdlp")}
         hint={

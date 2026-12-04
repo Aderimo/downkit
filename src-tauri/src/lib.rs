@@ -26,6 +26,7 @@ mod theme_bg;
 mod tool_download;
 mod tray;
 mod types;
+mod window_state;
 mod ytdlp;
 
 use state::AppState;
@@ -48,7 +49,7 @@ fn app_signature() -> &'static str {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         // İlk eklenmeli: program zaten açıkken tekrar çalıştırılırsa (ör. masaüstü
         // kısayolu) ikinci kopya açılmaz, mevcut pencere (tepside gizli olsa bile) öne gelir.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -79,8 +80,9 @@ pub fn run() {
             }
             // Pencere gizli kurulur (tauri.conf: visible=false); Windows açılışında
             // otomatik başlatıldıysa tepside kalır, yoksa hemen gösterilir.
-            if !autostart::launched_by_autostart() {
-                if let Some(window) = app.get_webview_window("main") {
+            if let Some(window) = app.get_webview_window("main") {
+                window_state::restore(&window);
+                if !autostart::launched_by_autostart() {
                     let _ = window.show();
                 }
             }
@@ -100,6 +102,7 @@ pub fn run() {
             commands::resize::start_resize,
             commands::resize::cancel_resize,
             commands::settings::update_ytdlp,
+            commands::settings::tools_repair,
             commands::edit::start_edit,
             commands::edit::cancel_edit,
             commands::edit::discard_edit_work,
@@ -196,22 +199,55 @@ pub fn run() {
             hud::hud_show,
             hud::hud_current,
         ])
-        .build(tauri::generate_context!())
-        .expect("error while building tauri application")
-        .run(|app, event| match event {
-            // Ana pencere kapandıysa program biter. Gizli köşe bilgisi penceresi
-            // ("hud") açık kalsa Tauri çıkmazdı: süreç, tepsi simgesi ve tek örnek
-            // kilidi yaşar, gösterilecek pencere de kalmazdı (programı yeniden
-            // açmak ya da tepsiye tıklamak hiçbir şey yapmazdı).
-            tauri::RunEvent::WindowEvent {
-                label,
-                event: tauri::WindowEvent::Destroyed,
-                ..
-            } if label == "main" => app.exit(0),
-            tauri::RunEvent::Exit => {
-                // Kayıt sürüyorsa dosya düzgün kapatılıp MP4'e aktarılır.
-                tauri::async_runtime::block_on(recorder::shutdown(app));
+        .build(tauri::generate_context!());
+    let app = match app {
+        Ok(app) => app,
+        Err(e) => {
+            // Çoğunlukla WebView2 eksik ya da bozuk (Windows 10 LTSC, kurulumsuz exe):
+            // eskiden program sessizce açılmıyordu.
+            platform::fatal_message(
+                "DownKit başlatılamadı",
+                &format!(
+                    "DownKit'in çalışması için Microsoft Edge WebView2 gerekir. \
+                     https://go.microsoft.com/fwlink/p/?LinkId=2124703 adresinden kurup yeniden dene.\n\n\
+                     DownKit couldn't start. It needs Microsoft Edge WebView2; install it from the link above and try again.\n\n{e}"
+                ),
+            );
+            return;
+        }
+    };
+    app.run(|app, event| match event {
+        tauri::RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_),
+            ..
+        } if label == "main" => {
+            if let Some(window) = app.get_webview_window("main") {
+                window_state::save(&window, false);
             }
-            _ => {}
-        });
+        }
+        tauri::RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::CloseRequested { .. },
+            ..
+        } if label == "main" => {
+            if let Some(window) = app.get_webview_window("main") {
+                window_state::save(&window, true);
+            }
+        }
+        // Ana pencere kapandıysa program biter. Gizli köşe bilgisi penceresi
+        // ("hud") açık kalsa Tauri çıkmazdı: süreç, tepsi simgesi ve tek örnek
+        // kilidi yaşar, gösterilecek pencere de kalmazdı (programı yeniden
+        // açmak ya da tepsiye tıklamak hiçbir şey yapmazdı).
+        tauri::RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::Destroyed,
+            ..
+        } if label == "main" => app.exit(0),
+        tauri::RunEvent::Exit => {
+            // Kayıt sürüyorsa dosya düzgün kapatılıp MP4'e aktarılır.
+            tauri::async_runtime::block_on(recorder::shutdown(app));
+        }
+        _ => {}
+    });
 }

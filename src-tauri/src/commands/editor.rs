@@ -41,7 +41,9 @@ fn thumb_generations() -> &'static Mutex<HashMap<String, u64>> {
 
 /// Kaynağın neslini bir ileri taşır ve yeni değeri döner.
 fn next_thumb_generation(token: &str) -> u64 {
-    let mut map = thumb_generations().lock().unwrap();
+    let mut map = thumb_generations()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let next = map.get(token).copied().unwrap_or(0) + 1;
     map.insert(token.to_string(), next);
     next
@@ -49,7 +51,12 @@ fn next_thumb_generation(token: &str) -> u64 {
 
 /// Bu istek hâlâ kaynağın güncel isteği mi?
 fn is_current_thumb_generation(token: &str, generation: u64) -> bool {
-    thumb_generations().lock().unwrap().get(token).copied() == Some(generation)
+    thumb_generations()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(token)
+        .copied()
+        == Some(generation)
 }
 
 #[derive(Debug, Serialize)]

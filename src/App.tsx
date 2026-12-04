@@ -1,3 +1,4 @@
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { StatusBar } from "./components/StatusBar";
@@ -107,18 +108,20 @@ function App() {
       <Sidebar route={route} onNavigate={setRoute} compact={route === "editor" && editorReady} />
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="dk-scroll min-h-0 flex-1 overflow-y-auto">
-          <Suspense fallback={null}>
-            {route === "download" ? (
-              <DownloadPage onOpenLocalFile={(p) => openLocalFile(p)} />
-            ) : null}
-            {route === "convert" ? <ConvertPage tab={convertTab} onTab={setConvertTab} /> : null}
-            {route === "editor" ? <EditorScreen /> : null}
-            {route === "record" ? (
-              <RecordScreen onOpenInEditor={openInEditor} onMontage={openMontageInEditor} />
-            ) : null}
-            {route === "screenshot" ? <ScreenshotScreen /> : null}
-            {route === "settings" ? <SettingsScreen /> : null}
-          </Suspense>
+          <ErrorBoundary resetKey={route}>
+            <Suspense fallback={null}>
+              {route === "download" ? (
+                <DownloadPage onOpenLocalFile={(p) => openLocalFile(p)} />
+              ) : null}
+              {route === "convert" ? <ConvertPage tab={convertTab} onTab={setConvertTab} /> : null}
+              {route === "editor" ? <EditorScreen /> : null}
+              {route === "record" ? (
+                <RecordScreen onOpenInEditor={openInEditor} onMontage={openMontageInEditor} />
+              ) : null}
+              {route === "screenshot" ? <ScreenshotScreen /> : null}
+              {route === "settings" ? <SettingsScreen /> : null}
+            </Suspense>
+          </ErrorBoundary>
         </main>
         <StatusBar pageTour={pageTour} onOpenRecorder={() => setRoute("record")} />
       </div>

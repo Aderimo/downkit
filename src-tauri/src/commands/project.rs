@@ -209,10 +209,14 @@ pub async fn autosave_clear(app: tauri::AppHandle) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Her yol için dosya var mı (eksik medya denetimi).
+/// Her yol için dosya var mı (eksik medya denetimi). Bağlantısı kopmuş ağ
+/// sürücüsünde saniyeler sürebilir: pencere "yanıt vermiyor"a düşmesin diye
+/// ana iş parçacığının dışında.
 #[tauri::command]
-pub fn paths_exist(paths: Vec<String>) -> Vec<bool> {
-    paths.iter().map(|p| Path::new(p).is_file()).collect()
+pub async fn paths_exist(paths: Vec<String>) -> Vec<bool> {
+    tokio::task::spawn_blocking(move || paths.iter().map(|p| Path::new(p).is_file()).collect())
+        .await
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -302,15 +306,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    #[test]
-    fn eksik_dosyalar_bulunur() {
+    #[tokio::test]
+    async fn eksik_dosyalar_bulunur() {
         let dir = temp("exist");
         let here = dir.join("var.mp4");
         std::fs::write(&here, b"x").unwrap();
         let result = paths_exist(vec![
             here.to_string_lossy().into_owned(),
             dir.join("yok.mp4").to_string_lossy().into_owned(),
-        ]);
+        ])
+        .await;
         assert_eq!(result, vec![true, false]);
         let _ = std::fs::remove_dir_all(dir);
     }

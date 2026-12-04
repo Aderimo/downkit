@@ -500,6 +500,11 @@ export interface ToolVersions {
   deno: string | null;
 }
 
+/** İndirilen araçları silip yeniden indirir (bozuk kopya onarımı). */
+export function toolsRepair(): Promise<void> {
+  return invoke("tools_repair");
+}
+
 export function updateYtdlp(): Promise<string> {
   return invoke("update_ytdlp");
 }

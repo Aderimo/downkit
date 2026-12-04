@@ -58,6 +58,8 @@ async fn port() -> Result<u16, AppError> {
         tauri::async_runtime::spawn(async move {
             loop {
                 let Ok((stream, _)) = listener.accept().await else {
+                    // Kalıcı hata (ör. tutamaç kalmadı) işlemciyi %100'de döndürmesin.
+                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
                     continue;
                 };
                 tauri::async_runtime::spawn(async move {

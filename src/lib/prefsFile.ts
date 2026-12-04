@@ -22,7 +22,12 @@ function snapshot(): Record<string, string> {
 let dirty = false;
 let writing: Promise<void> | null = null;
 
+/** Peş peşe değişiklikler tek yazmada toplanır (iş sürerken ayar dosyası
+ * saniyede bir baştan yazılıyordu). */
+const COALESCE_MS = 1500;
+
 async function writeLoop() {
+  await new Promise((r) => setTimeout(r, COALESCE_MS));
   while (dirty) {
     dirty = false;
     try {

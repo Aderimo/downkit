@@ -196,10 +196,17 @@ pub async fn analyze(
             "--playlist-items",
             &format!("1:{MAX_PLAYLIST_ENTRIES}"),
             "--no-warnings",
+            // Kullanıcının kendi yt-dlp ayar dosyası (%APPDATA%\yt-dlp\config.txt)
+            // çıktı biçimini bozmasın.
+            "--ignore-config",
         ])
         .args(extra_args)
+        // Adres seçenek sanılmasın ("-" ile başlayan adres).
+        .arg("--")
         .arg(url)
-        .creation_flags(CREATE_NO_WINDOW);
+        .creation_flags(CREATE_NO_WINDOW)
+        // Zaman aşımında süreç (ve açtığı deno) arka planda kalmasın.
+        .kill_on_drop(true);
 
     let timeout = if force_playlist {
         PLAYLIST_TIMEOUT

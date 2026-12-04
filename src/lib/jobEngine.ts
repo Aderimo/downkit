@@ -226,12 +226,15 @@ function activeCount(): number {
   return useJobsStore.getState().jobs.filter((j) => ACTIVE_STATUSES.includes(j.status)).length;
 }
 
-// Açılıştaki yt-dlp güncellemesi sürerken yeni iş başlatılmaz: güncelleyici
+// Açılıştaki yt-dlp güncellemesi sürerken yeni indirme başlatılmaz: güncelleyici
 // yt-dlp.exe'yi değiştirirken aynı anda başlatılan bir süreç hata verebilir.
+// yt-dlp kullanmayan işler (dönüştürme, dışa aktarma) beklemez; eskiden yavaş
+// ağda bütün işler "sırada" takılı kalıyordu.
 let toolsUpdate: Promise<void> | null = null;
+/** Güncelleme bu süreyi aşarsa indirmeler yine de başlar. */
+const TOOLS_UPDATE_MAX_MS = 2 * 60 * 1000;
 
 export function pump() {
-  if (toolsUpdate) return;
   const limit = Math.max(1, getSettings().concurrency);
   // En eski bekleyen iş önce başlar (liste en yeni en üstte tutuluyor).
   const queued = [...useJobsStore.getState().jobs].reverse().filter((j) => j.status === "queued");
@@ -240,6 +243,7 @@ export function pump() {
     // Dışa aktarma tek seferde bir tane: kayıt da ekran kartını kullandığı için
     // ikisini birden zorlamak oyunu ve kaydı yavaşlatır.
     if (job.kind === "edit" && exportRunning()) continue;
+    if (toolsUpdate && job.kind === "download") continue;
     void startJob(job.id);
   }
   refreshTaskbar();
@@ -486,8 +490,13 @@ function scheduleYtdlpUpdateCheck() {
   const last = settings.lastYtdlpUpdateCheck;
   if (last && Date.now() - last < YTDLP_CHECK_INTERVAL_MS) return;
 
-  toolsUpdate = updateYtdlp()
-    .then(() => useSettingsStore.getState().update({ lastYtdlpUpdateCheck: Date.now() }))
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, TOOLS_UPDATE_MAX_MS));
+  toolsUpdate = Promise.race([
+    updateYtdlp().then(() =>
+      useSettingsStore.getState().update({ lastYtdlpUpdateCheck: Date.now() }),
+    ),
+    timeout,
+  ])
     .catch(() => {
       // Çevrimdışıysa bir sonraki açılışta yeniden denenir.
     })

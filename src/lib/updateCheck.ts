@@ -71,11 +71,19 @@ export const useUpdateStore = create<UpdateState>((set) => ({
         fetch(LATEST_RELEASE_API, {
           cache: "no-store",
           headers: { Accept: "application/vnd.github+json" },
+          // Takılan bağlantıda "denetleniyor" sonsuza dek kalmasın.
+          signal: AbortSignal.timeout(15_000),
         }),
       ]);
       // Henüz yayınlanmış sürüm yoksa GitHub 404 döner: güncel sayılır.
       if (response.status === 404) {
         set({ status: "upToDate", latest: null });
+        return;
+      }
+      // Okul/iş yeri ağlarında GitHub'ın saatlik sınırı dolabilir (403/429):
+      // bu bir hata değil, sonra yeniden denenir.
+      if (response.status === 403 || response.status === 429) {
+        set({ status: "idle" });
         return;
       }
       if (!response.ok) {

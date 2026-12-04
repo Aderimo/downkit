@@ -29,6 +29,21 @@ pub fn detect_platform(url: &str) -> Option<&'static str> {
     None
 }
 
+/// Program başlayamadığında (pencere yokken) kullanıcıya bir ileti kutusu gösterir.
+pub fn fatal_message(title: &str, text: &str) {
+    use windows::core::HSTRING;
+    use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+    // SAFETY: dizgiler çağrı boyunca yaşar.
+    unsafe {
+        MessageBoxW(
+            None,
+            &HSTRING::from(text),
+            &HSTRING::from(title),
+            MB_OK | MB_ICONERROR,
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
