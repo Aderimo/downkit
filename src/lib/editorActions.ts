@@ -61,8 +61,16 @@ import { openProject, saveProject } from "./project";
 import { currentCaptionLook, useCaptionStudio } from "./captionActions";
 import { applyAutoEmoji } from "./captionEmoji";
 import { applyLook as applyTextLook } from "./captionPresets";
-import { usePalette } from "./editorPanel";
-import { detachAudio, isDetached, reattachAudio } from "./audioDetach";
+import { useEditTool, usePalette } from "./editorPanel";
+import { showEditorToast } from "./editorToast";
+import {
+  detachAudio,
+  dropOrphanedMusic,
+  duplicateLinkedMusic,
+  isDetached,
+  reattachAudio,
+  splitLinkedMusic,
+} from "./audioDetach";
 import { copyClips, groupClips, pasteClips, ungroupClips } from "./clipGroups";
 import {
   removeBlur,
@@ -206,7 +214,10 @@ export function toEnd() {
 
 /** Oynatma imlecinden böler (S). */
 export function splitAtPlayhead() {
-  change((clips) => splitAt(clips, playhead(), editor().selectedIds, newClipId));
+  const s = editor();
+  const clips = splitAt(s.clips, playhead(), s.selectedIds, newClipId);
+  s.applyEdit({ clips, music: splitLinkedMusic(s.clips, clips, s.music, newClipId) });
+  refreshPlayback();
 }
 
 /** İmleçte 3 saniyelik bir yazı ekler ve düzenlemek için seçer. */
@@ -215,6 +226,13 @@ export function addText() {
   editor().applyTexts((texts) => [...texts, newText(id, playhead(), i18n.t("editor.textDefault"))]);
   editor().selectText(id);
   editor().setPanelTab("clip");
+  showTextPanel();
+}
+
+/** Yazı ayarları sağdaki "Klip" aracında görünür: başka araç açıksa ona geçilir
+ * (eskiden yazı eklenince panel açılmıyor, kullanıcı yazıyı düzenleyemiyordu). */
+function showTextPanel() {
+  useEditTool.getState().setTool("clip");
 }
 
 /**
@@ -314,16 +332,26 @@ function rippleCut<T extends Parameters<typeof cutTimeline>[0]>(state: T, raw: T
 }
 
 export function keepOnlySelected() {
-  const ids = editor().selectedIds;
+  const s = editor();
+  const ids = s.selectedIds;
   if (ids.length === 0) return;
-  change((clips) => keepOnly(clips, ids));
+  const clips = keepOnly(s.clips, ids);
+  s.applyEdit({ clips, music: dropOrphanedMusic(clips, s.music) });
+  refreshPlayback();
 }
 
 export function duplicateSelected() {
   const [first] = targets();
   if (!first) return;
   const id = newClipId();
-  change((clips) => duplicateClip(clips, first.id, id));
+  const s = editor();
+  const clips = duplicateClip(s.clips, first.id, id);
+  const copy = clips.find((c) => c.id === id);
+  s.applyEdit({
+    clips,
+    music: copy ? duplicateLinkedMusic(s.music, first, copy, newClipId) : s.music,
+  });
+  refreshPlayback();
   editor().select([id]);
 }
 
@@ -547,7 +575,7 @@ export function runShortcut(action: ShortcutAction, fps: number | null): boolean
       closeAllGaps();
       break;
     case "detachAudio":
-      toggleAudioLink();
+      toggleAudioLinkWithToast();
       break;
     case "commandPalette":
       usePalette.getState().setOpen(true);
@@ -628,6 +656,7 @@ export function addStyledText(text: string, style: TextStyle, seconds?: number) 
     { ...base, ...style, end: seconds ? base.start + seconds : base.end },
   ]);
   editor().selectText(id);
+  showTextPanel();
 }
 
 export type { TransitionEdge, TransitionKind };
@@ -1051,6 +1080,12 @@ export function toggleAudioLink(): AudioLinkResult | null {
 }
 
 /** Sonucu kullanıcıya anlatan kısa metin (boşsa söylenecek bir şey yok). */
+/** Sesi ayır / bağla ve sonucu kısa bilgiyle göster (menülerden çağrılır;
+ * eskiden ayrılamayan klipte hiçbir şey olmuyor, neden söylenmiyordu). */
+export function toggleAudioLinkWithToast() {
+  showEditorToast(audioLinkMessage(toggleAudioLink()));
+}
+
 export function audioLinkMessage(r: AudioLinkResult | null): string {
   if (!r) return "";
   if (r.reattached > 0) return i18n.t("editor.audioReattached");

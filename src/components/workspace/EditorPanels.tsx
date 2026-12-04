@@ -11,6 +11,7 @@ import {
   ImagePlus,
   LayoutTemplate,
   Music2,
+  ScanSearch,
   ScissorsLineDashed,
   SlidersHorizontal,
   Sparkles,
@@ -23,11 +24,13 @@ import {
   SIMPLE_ADD_TOOLS,
   SIMPLE_EDIT_TOOLS,
   useAddTool,
-  useEditorMode,
   useEditTool,
   type AddTool,
   type EditTool,
 } from "../../lib/editorPanel";
+import { clipAt } from "../../lib/sequence";
+import { usePlayerStore } from "../../store/playerStore";
+import { ZoomSection } from "../editor/ZoomSection";
 import { ToolRail, type RailItem } from "../editor/ToolRail";
 import { MediaPanel } from "../editor/MediaPanel";
 import { BlurPanel, ImagesPanel, MusicPanel } from "../editor/LayerPanels";
@@ -51,15 +54,20 @@ import { Button } from "../ui/Button";
 // Düzenleyicinin yerleştirilebilir panelleri. Her biri mevcut bileşeni sarar; panel
 // kapsayıcısını doldurur ve kendi içinde kaydırır.
 
-const RAIL_WIDTH = 64;
+const RAIL_WIDTH = 74;
 
 /** İpucundaki örnek animasyon (scripts/tips ile üretilir, public/tips altında). */
 const tipMedia = (id: string) => `/tips/${id}.webm`;
 
 function useAddItems(): RailItem<AddTool>[] {
   const { t } = useTranslation();
-  const mode = useEditorMode((s) => s.mode);
   const all: RailItem<AddTool>[] = [
+    {
+      id: "zoom",
+      label: t("editor.toolZoom"),
+      description: t("editor.toolDesc.zoom"),
+      icon: <ScanSearch size={18} />,
+    },
     {
       id: "media",
       label: t("editor.toolMedia"),
@@ -137,13 +145,12 @@ function useAddItems(): RailItem<AddTool>[] {
       icon: <Bookmark size={18} />,
     },
   ];
-  // Basit modda yalnızca en çok kullanılan araçlar görünür.
-  return mode === "simple" ? all.filter((i) => SIMPLE_ADD_TOOLS.includes(i.id)) : all;
+  // Yalnızca basit düzenleyicinin araçları, SIMPLE_ADD_TOOLS sırasıyla.
+  return SIMPLE_ADD_TOOLS.flatMap((id) => all.filter((i) => i.id === id));
 }
 
 function useEditItems(): RailItem<EditTool>[] {
   const { t } = useTranslation();
-  const mode = useEditorMode((s) => s.mode);
   const all: RailItem<EditTool>[] = [
     {
       id: "clip",
@@ -174,7 +181,30 @@ function useEditItems(): RailItem<EditTool>[] {
       icon: <Wand2 size={18} />,
     },
   ];
-  return mode === "simple" ? all.filter((i) => SIMPLE_EDIT_TOOLS.includes(i.id)) : all;
+  return all.filter((i) => SIMPLE_EDIT_TOOLS.includes(i.id));
+}
+
+/** Videoda yakınlaştırma: seçili (yoksa oynatma çizgisinin altındaki) klibin
+ * yakınlaştırmaları. Eskiden Klip panelinin içinde gizliydi. */
+function ZoomTool() {
+  const { t } = useTranslation();
+  const time = usePlayerStore((s) => s.currentTime);
+  const clip = useEditorStore(
+    (s) => s.clips.find((c) => s.selectedIds.includes(c.id)) ?? clipAt(s.clips, time),
+  );
+  return (
+    <div className="space-y-3">
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        <ScanSearch size={16} />
+        {t("editor.toolZoom")}
+      </p>
+      {clip ? (
+        <ZoomSection clip={clip} />
+      ) : (
+        <p className="text-xs text-[var(--dk-text-muted)]">{t("editor.zoomNoClip")}</p>
+      )}
+    </div>
+  );
 }
 
 const Scroll = ({ children }: { children: ReactNode }) => (
@@ -208,6 +238,7 @@ export function ToolsPanel({ api }: IDockviewPanelProps) {
       {tool ? (
         <Scroll>
           {tool === "media" ? <MediaPanel /> : null}
+          {tool === "zoom" ? <ZoomTool /> : null}
           {tool === "templates" ? <TemplatesPanel /> : null}
           {tool === "text" ? <TextTemplatesPanel /> : null}
           {tool === "motion" ? <MotionPanel /> : null}

@@ -38,6 +38,7 @@ const ADD_TOOLS: AddTool[] = [
 const EDIT_TOOLS: EditTool[] = ["clip", "filters", "color", "effects"];
 const ADD_LABEL: Record<AddTool, string> = {
   media: "editor.toolMedia",
+  zoom: "editor.toolZoom",
   templates: "editor.toolTemplates",
   text: "editor.toolText",
   motion: "motion.title",

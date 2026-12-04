@@ -1063,7 +1063,8 @@
       "filters": "Hazır filtreler.",
       "color": "Parlaklık, kontrast, renk ayarı.",
       "effects": "Hareket, giriş/çıkış ve görsel efektler.",
-      "templates": "Hazır kısa video düzenleri, kanca yazıları, bitiş ekranları ve ilerleme çubuğu."
+      "templates": "Hazır kısa video düzenleri, kanca yazıları, bitiş ekranları ve ilerleme çubuğu.",
+      "zoom": "Videonun bir yerine yakınlaş: kutuyu videoda sürükle, ne zaman başlayıp biteceğini seç."
     },
     "toolTemplates": "Şablonlar",
     "captionsSettings": "Dil: {{language}} · {{model}}",
@@ -1077,7 +1078,9 @@
     "blurNoFace": "Bu aralıkta yüz bulunamadı. Kutuyu yüzün üstüne koyup yeniden dene ya da 'Hareketli yap' ile elle konumla.",
     "blurOffNow": "Bu anda kapalı",
     "captionsModelHint": "Hızlı konuşmada ve art arda tekrarlanan kelimelerde (\"bak bak\") Hızlı model bazen birini yazmaz; Daha doğru model bunları yakalar.",
-    "textStyleRichHint": "Bu yazı bir altyazı stili kullanıyor. Aşağıdan bir stil seçersen altyazı stili kalkar ve seçtiğin uygulanır."
+    "textStyleRichHint": "Bu yazı bir altyazı stili kullanıyor. Aşağıdan bir stil seçersen altyazı stili kalkar ve seçtiğin uygulanır.",
+    "toolZoom": "Yakınlaştır",
+    "zoomNoClip": "Önce zaman çizelgesinde bir klip seç ya da oynatma çizgisini bir klibin üstüne getir."
   },
   "tutorial": {
     "label": "Tanıtım turu",
@@ -2704,7 +2707,8 @@
     "inMs": "Yaklaşma süresi",
     "outMs": "Geri açılma süresi",
     "instant": "Anında",
-    "band": "Yakınlaştırma {{n}}×: sürükle ya da kenarından uzat"
+    "band": "Yakınlaştırma {{n}}×: sürükle ya da kenarından uzat",
+    "cantAdd": "Buraya yakınlaştırma eklenemedi: oynatma çizgisini bir klibin üstüne getir (klibin sonuna en az yarım saniye olmalı)."
   },
   "effectLane": {
     "title": "Efektler",

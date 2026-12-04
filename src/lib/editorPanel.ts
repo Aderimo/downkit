@@ -3,6 +3,7 @@ import { create } from "zustand";
 /** Düzenleyicinin sol panelinde açık araç (zaman çizelgesinden de açılabilsin diye ortak). */
 export type AddTool =
   | "media"
+  | "zoom"
   | "templates"
   | "text"
   | "motion"
@@ -49,39 +50,27 @@ const MODE_KEY = "downkit.editorMode";
 /** Basit mod: yalnızca en çok kullanılan araçlar; gelişmiş mod: hepsi. */
 export type EditorMode = "simple" | "pro";
 
-function savedMode(): EditorMode {
-  try {
-    return localStorage.getItem(MODE_KEY) === "simple" ? "simple" : "pro";
-  } catch {
-    return "pro";
-  }
-}
-
+// Düzenleyici herkes için tek, basit moddadır (2026-12: profesyonel mod
+// kaldırıldı). Eski "pro" kaydı yok sayılır; arayüz anahtarı da yok.
 export const useEditorMode = create<{ mode: EditorMode; setMode: (mode: EditorMode) => void }>(
   (set) => ({
-    mode: savedMode(),
-    setMode: (mode) => {
-      try {
-        localStorage.setItem(MODE_KEY, mode);
-      } catch {
-        // Saklanamazsa yalnızca bu oturumda geçerli.
-      }
-      set({ mode });
-    },
+    mode: "simple",
+    setMode: () => set({ mode: "simple" }),
   }),
 );
+void MODE_KEY;
 
+/** Basit düzenleyicinin araçları: dizme/kesme (Medya), yazı, müzik, videoda
+ * yakınlaştırma, geçişler ve bulanıklaştırma (takip eden kutu). */
 export const SIMPLE_ADD_TOOLS: readonly AddTool[] = [
   "media",
-  "templates",
   "text",
-  "motion",
   "music",
+  "zoom",
   "transitions",
-  "subtitles",
-  "autocut",
+  "blur",
 ];
-export const SIMPLE_EDIT_TOOLS: readonly EditTool[] = ["clip", "filters"];
+export const SIMPLE_EDIT_TOOLS: readonly EditTool[] = ["clip", "filters", "color"];
 
 const FORMAT_KEY = "downkit.startFormat";
 type StartFrame = "original" | "9:16" | "1:1" | "4:5" | "16:9";

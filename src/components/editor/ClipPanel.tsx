@@ -3,7 +3,6 @@ import { HelpTip } from "../ui/HelpTip";
 import { formatPercent } from "../../lib/format";
 import { useTranslation } from "react-i18next";
 import {
-  Bookmark,
   Copy,
   Crop,
   Film,
@@ -12,7 +11,6 @@ import {
   Play,
   Plus,
   Scissors,
-  SplitSquareHorizontal,
   Trash2,
   Volume2,
   VolumeX,
@@ -21,13 +19,9 @@ import {
   Link2,
   Unlink,
   Info,
-  Move,
-  ZoomIn,
 } from "lucide-react";
-import { sourceChapters, useEditorStore } from "../../store/editorStore";
+import { useEditorStore } from "../../store/editorStore";
 import { TextPanel } from "./TextPanel";
-import { usePlayerStore } from "../../store/playerStore";
-import type { Chapter } from "../../types/media";
 import {
   clipEnd,
   clipFades,
@@ -39,7 +33,6 @@ import {
   exportPieces,
   flatten,
   piecesDuration,
-  timelineTimeOfSource,
   setSpeed,
   type SeqClip,
 } from "../../lib/sequence";
@@ -49,7 +42,6 @@ import {
   closeAllGaps,
   deleteSelected,
   duplicateSelected,
-  jumpToSource,
   keepOnlySelected,
   playClip,
   setClipDenoise,
@@ -59,13 +51,11 @@ import {
   toggleMuteSelected,
   toggleAudioLink,
   audioLinkMessage,
-  splitByChapters,
   nextAdjacent,
   previewXfade,
   removeXfade,
   setXfadeOn as applyXfadeTo,
   setXfadeSeconds,
-  applySpeedRamp,
 } from "../../lib/editorActions";
 import { isXfadeKind, XFADE_KINDS, XFADE_PRESETS } from "../../lib/xfade";
 import { Select } from "../ui/Select";
@@ -74,14 +64,9 @@ import { refreshPlayback } from "../../lib/sequencePlayer";
 import { formatCombo, useShortcutStore, type ShortcutAction } from "../../lib/shortcuts";
 import { AppliedEffects } from "./AppliedEffects";
 import { PanelSection } from "./PanelSection";
-import { TransformSection } from "./TransformSection";
-import { ZoomSection } from "./ZoomSection";
-import { SpeedCurveEditor } from "./SpeedCurveEditor";
-import { AudioRepair } from "./AudioRepair";
 import { Rewind, Snowflake } from "lucide-react";
 import { MAX_REVERSE_SECONDS } from "../../lib/sequence";
 import { insertFreezeFrame, setClipReverse } from "../../lib/editorActions";
-import { isDefaultTransform, keyTimes } from "../../lib/clipTransform";
 
 const QUICK_SPEEDS = [0.5, 1, 1.5, 2, 4];
 
@@ -170,51 +155,7 @@ function ClipDetails({ clip }: { clip: SeqClip }) {
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-1.5" data-tour="editor-ramp">
-          <button
-            type="button"
-            title={t("editor.rampSlowmoHint")}
-            onClick={() => applySpeedRamp("slowmo")}
-            className="rounded-lg border border-[var(--dk-border)] px-2 py-1.5 text-[11px] hover:border-[var(--dk-accent)]"
-          >
-            {t("editor.rampSlowmo")}
-          </button>
-          <button
-            type="button"
-            title={t("editor.rampVelocityHint")}
-            onClick={() => applySpeedRamp("velocity")}
-            className="relative rounded-lg border border-[var(--dk-border)] px-2 py-1.5 text-[11px] hover:border-[var(--dk-accent)]"
-          >
-            {t("editor.rampVelocity")}
-          </button>
-        </div>
         <ReverseFreezeRow clip={clip} />
-        {clip.freezeAt === undefined ? <SpeedCurveEditor clip={clip} /> : null}
-      </PanelSection>
-
-      <PanelSection
-        id="zoom"
-        title={t("zoom.title")}
-        icon={<ZoomIn size={15} />}
-        summary={clip.zooms?.length ? String(clip.zooms.length) : undefined}
-      >
-        <ZoomSection clip={clip} />
-      </PanelSection>
-
-      <PanelSection
-        id="transform"
-        title={t("transform.title")}
-        icon={<Move size={15} />}
-        summary={
-          keyTimes(clip.transform).length > 0
-            ? `◆ ${keyTimes(clip.transform).length}`
-            : isDefaultTransform(clip.transform)
-              ? undefined
-              : t("transform.changed")
-        }
-        defaultOpen={false}
-      >
-        <TransformSection clip={clip} />
       </PanelSection>
 
       <PanelSection
@@ -398,8 +339,6 @@ function TimelineSummary({ clips }: { clips: SeqClip[] }) {
           {t("editor.addWholeSource")}
         </PanelButton>
       ) : null}
-
-      <ChapterList clips={clips} />
     </div>
   );
 }
@@ -515,7 +454,6 @@ function ClipAudio({ clip }: { clip: SeqClip }) {
             onChange={(on) => setClipDenoise(clip.id, on)}
           />
         </div>
-        <AudioRepair clip={clip} />
       </div>
 
       <div className="space-y-2">
@@ -593,77 +531,6 @@ function ClipXfade({ clip }: { clip: SeqClip }) {
           </div>
         </>
       ) : null}
-    </div>
-  );
-}
-
-/** Videonun bölümleri: tıklayınca imleç oraya gider; "Bölümlerden böl" her
- * bölümü ayrı klip yapar (istemediğini seçip silersin). */
-function ChapterList({ clips }: { clips: SeqClip[] }) {
-  const { t } = useTranslation();
-  const source = useEditorStore((s) => s.source);
-  const activeSourceId = useEditorStore((s) => s.activeSourceId);
-  const currentTime = usePlayerStore((s) => s.currentTime);
-  const chapters = sourceChapters(source);
-  if (chapters.length === 0) return null;
-
-  // İmlecin altındaki kaynak anı: hangi bölümde olduğumuzu vurgulamak için.
-  // (Bölümler önizlenen kaynağa ait; başka kaynağın klibi sayılmaz.)
-  const here = clips
-    .filter(
-      (c) =>
-        (c.sourceId ?? activeSourceId) === activeSourceId &&
-        currentTime >= c.start &&
-        currentTime < clipEnd(c),
-    )
-    .sort((a, b) => b.track - a.track)[0];
-  const sourceNow = here ? here.srcStart + (currentTime - here.start) * here.speed : null;
-
-  return (
-    <div className="space-y-2" data-tour="editor-chapters">
-      <div className="flex items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-sm font-medium">
-          <Bookmark size={15} className="text-[var(--dk-brand)]" />
-          {t("editor.chapters", { count: chapters.length })}
-        </p>
-        <button
-          type="button"
-          onClick={splitByChapters}
-          title={t("editor.splitChaptersHint")}
-          className="flex items-center gap-1.5 rounded-lg border border-[var(--dk-border)] bg-[var(--dk-surface-2)] px-2 py-1 text-xs font-medium hover:border-[var(--dk-border-strong)]"
-        >
-          <SplitSquareHorizontal size={13} />
-          {t("editor.splitChapters")}
-        </button>
-      </div>
-      <ol className="max-h-52 space-y-0.5 overflow-y-auto pr-1">
-        {chapters.map((chapter: Chapter, index) => {
-          const onTimeline =
-            timelineTimeOfSource(clips, chapter.start, activeSourceId ?? undefined) !== null;
-          const active =
-            sourceNow !== null && sourceNow >= chapter.start && sourceNow < chapter.end;
-          return (
-            <li key={chapter.start}>
-              <button
-                type="button"
-                disabled={!onTimeline}
-                onClick={() => jumpToSource(chapter.start)}
-                title={onTimeline ? undefined : t("editor.chapterRemoved")}
-                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors disabled:opacity-40 ${
-                  active ? "bg-[#FFD43B]/15 text-white" : "hover:bg-white/5"
-                }`}
-              >
-                <span className="w-12 shrink-0 font-mono text-[11px] text-[var(--dk-text-muted)] tabular-nums">
-                  {formatTimecode(chapter.start, 0)}
-                </span>
-                <span className="min-w-0 flex-1 truncate">
-                  {chapter.title || t("editor.chapterUntitled", { n: index + 1 })}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
     </div>
   );
 }

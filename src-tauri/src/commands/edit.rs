@@ -167,9 +167,13 @@ fn valid_music(tracks: &[MusicTrack]) -> Vec<MusicTrack> {
                 .extension()
                 .map(|e| e.to_string_lossy().to_ascii_lowercase())
                 .unwrap_or_default();
+            // Video uzantıları da: videodan ayrılan ses (ses şeridine taşınan
+            // klip sesi) kaynak videonun kendisini gösterir. Eskiden bu iz
+            // dışa aktarımda sessizce atılıyor, video sessiz çıkıyordu.
             matches!(
                 ext.as_str(),
                 "mp3" | "m4a" | "aac" | "wav" | "flac" | "ogg" | "opus" | "wma"
+                    | "mp4" | "mkv" | "mov" | "webm" | "avi" | "m4v" | "ts" | "flv" | "wmv"
             ) && path.is_file()
                 && track.length.is_finite()
                 && track.length > 0.05
@@ -1034,6 +1038,28 @@ enum MergeFailure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn videodan_ayrilan_ses_disa_aktarimda_kalir() {
+        let dir = std::env::temp_dir().join(format!("downkit-music-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("kayit.mp4");
+        std::fs::write(&video, b"x").unwrap();
+        let track = |path: &std::path::Path| MusicTrack {
+            path: path.to_string_lossy().into_owned(),
+            start: 0.0,
+            src_start: 0.0,
+            length: 5.0,
+            volume: 1.0,
+            fade_in: 0.0,
+            fade_out: 0.0,
+            duck: false,
+            envelope: Vec::new(),
+        };
+        let kept = valid_music(&[track(&video), track(&dir.join("yok.mp3"))]);
+        assert_eq!(kept.len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     fn clip(start: f64, end: f64) -> Clip {
         Clip::new(start, end)

@@ -1068,7 +1068,8 @@
       "filters": "Ready-made filters.",
       "color": "Brightness, contrast and color.",
       "effects": "Motion, in/out and visual effects.",
-      "templates": "Ready-made reel layouts, hook text, end screens and a progress bar."
+      "templates": "Ready-made reel layouts, hook text, end screens and a progress bar.",
+      "zoom": "Zoom into part of the video: drag the box on the video and choose when it starts and ends."
     },
     "toolTemplates": "Templates",
     "captionsSettings": "Language: {{language}} · {{model}}",
@@ -1082,7 +1083,9 @@
     "blurNoFace": "No face found in this range. Put the box over the face and try again, or position it by hand with 'Make moving'.",
     "blurOffNow": "Off at this moment",
     "captionsModelHint": "With fast speech and words said twice in a row (\"wait wait\"), the Fast model sometimes writes only one; More accurate catches them.",
-    "textStyleRichHint": "This text uses a caption style. Picking a style below removes the caption style and applies yours."
+    "textStyleRichHint": "This text uses a caption style. Picking a style below removes the caption style and applies yours.",
+    "toolZoom": "Zoom",
+    "zoomNoClip": "First select a clip on the timeline, or move the playhead over a clip."
   },
   "tutorial": {
     "label": "Welcome tour",
@@ -2709,7 +2712,8 @@
     "inMs": "Zoom-in time",
     "outMs": "Zoom-out time",
     "instant": "Instant",
-    "band": "Zoom {{n}}×: drag, or drag an edge to resize"
+    "band": "Zoom {{n}}×: drag, or drag an edge to resize",
+    "cantAdd": "Couldn't add a zoom here: move the playhead over a clip (at least half a second before its end)."
   },
   "effectLane": {
     "title": "Effects",

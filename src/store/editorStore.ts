@@ -1,3 +1,4 @@
+import { dropOrphanedMusic } from "../lib/audioDetach";
 import { create } from "zustand";
 import type { ProgressBarOption } from "../lib/reelTemplates";
 import i18n from "../i18n";
@@ -252,7 +253,9 @@ function initialExport(name: string): ExportOptions {
     audioFormat: "mp3",
     audioBitrateKbps: 192,
     merge: true,
-    precise: false,
+    // Kesin kesim: kısaltılmış tek klip anahtar kareye kaymasın (oyun kayıtlarında
+    // başlangıç saniyelerce kayıyordu). Biraz daha yavaş ama sonuç doğru.
+    precise: true,
     outputName: name,
     gifFps: 12,
     gifWidth: 480,
@@ -582,6 +585,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const patch: Partial<EditorState> = {
       sources,
       clips,
+      // Silinen kliplere bağlı ayrılmış sesler de gider (sahipsiz ses kalmasın).
+      music: dropOrphanedMusic(clips, st.music),
       selectedIds: [],
       past: [...st.past, snapshotOf(st)].slice(-HISTORY_LIMIT),
       future: [],

@@ -9,7 +9,6 @@ import {
   Keyboard,
   MoreHorizontal,
   Plus,
-  Search,
   Sparkles,
   X,
 } from "lucide-react";
@@ -33,19 +32,14 @@ import {
   SIMPLE_ADD_TOOLS,
   SIMPLE_EDIT_TOOLS,
   useAddTool,
-  useEditorMode,
   useEditTool,
-  usePalette,
   useStartFormat,
-  type AddTool,
 } from "../lib/editorPanel";
-import { CommandPalette } from "../components/editor/CommandPalette";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { useEditorToast } from "../lib/editorToast";
 import { Button } from "../components/ui/Button";
 import { Workspace } from "../components/workspace/Workspace";
-import { WorkspaceMenu } from "../components/workspace/WorkspaceMenu";
 import { Menu, MenuDivider, MenuItem } from "../components/ui/Menu";
-import { useWorkspaceStore } from "../lib/workspaces";
 
 /** Klip Düzenleyici: kayıtları ve bilgisayardaki videoları zaman çizelgesinde
  * kes, böl, taşı, hızlandır ve dışa aktar. */
@@ -164,10 +158,6 @@ function EditorWorkspace() {
   const { t } = useTranslation();
   const editTool = useEditTool((s) => s.tool);
   const setEditTool = useEditTool((s) => s.setTool);
-  const mode = useEditorMode((s) => s.mode);
-  const setMode = useEditorMode((s) => s.setMode);
-  const paletteOpen = usePalette((s) => s.open);
-  const setPaletteOpen = usePalette((s) => s.setOpen);
   const addTool = useAddTool((s) => s.tool);
   const setAddTool = useAddTool((s) => s.setTool);
   const source = useEditorStore((s) => s.source);
@@ -185,14 +175,13 @@ function EditorWorkspace() {
 
   const fps = source?.info.fps ?? null;
   useEditorShortcuts(fps);
+  // Kaldırılan bir araç (eski oturumdan ya da kısayoldan) açık kalmasın.
   useEffect(() => {
-    if (mode !== "simple") return;
     if (addTool && !SIMPLE_ADD_TOOLS.includes(addTool)) setAddTool("media");
     if (!SIMPLE_EDIT_TOOLS.includes(editTool)) setEditTool("clip");
-  }, [mode, addTool, editTool, setAddTool, setEditTool]);
+  }, [addTool, editTool, setAddTool, setEditTool]);
   useEditorFileDrop();
   const dropHover = useEditorDrop((s) => s.hovering);
-  const simpleSteps = useWorkspaceStore((s) => s.active === "simple");
 
   if (!source) return null;
   const title = source.info.fileName;
@@ -217,29 +206,6 @@ function EditorWorkspace() {
             {formatDuration(duration)}
           </p>
         </div>
-        <div
-          className="flex items-center rounded-lg border border-[var(--dk-border)] p-0.5"
-          role="group"
-          aria-label={t("editor.modeLabel")}
-        >
-          {(["simple", "pro"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              title={t(`editor.mode.${m}Hint`)}
-              onClick={() => setMode(m)}
-              className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
-                mode === m
-                  ? "bg-[var(--dk-accent)] text-white"
-                  : "text-[var(--dk-text-muted)] hover:text-[var(--dk-text)]"
-              }`}
-            >
-              {t(`editor.mode.${m}`)}
-            </button>
-          ))}
-        </div>
-        <WorkspaceMenu />
         {confirmClose ? (
           <div className="flex items-center gap-1.5">
             <Button variant="ghost" size="sm" onClick={() => setConfirmClose(false)}>
@@ -285,14 +251,6 @@ function EditorWorkspace() {
                 }}
               />
               <MenuItem
-                icon={<Search size={14} />}
-                label={t("palette.open")}
-                onSelect={() => {
-                  close();
-                  setPaletteOpen(true);
-                }}
-              />
-              <MenuItem
                 icon={<Keyboard size={14} />}
                 label={t("editor.shortcuts")}
                 onSelect={() => {
@@ -315,53 +273,24 @@ function EditorWorkspace() {
           )}
         </Menu>
       </header>
-      {simpleSteps ? <SimpleSteps /> : null}
       <Workspace />
+      <EditorToast />
       {panelTab === "export" ? <ExportDialog onClose={() => setPanelTab("clip")} /> : null}
       {showKeys ? <ShortcutsDialog onClose={() => setShowKeys(false)} /> : null}
-      {paletteOpen ? <CommandPalette fps={fps} onClose={() => setPaletteOpen(false)} /> : null}
     </div>
   );
 }
 
-/** Basit düzen: işin adımları (her adım ilgili aracı açar). */
-function SimpleSteps() {
-  const { t } = useTranslation();
-  const tool = useAddTool((s) => s.tool);
-  const setTool = useAddTool((s) => s.setTool);
-  const setPanelTab = useEditorStore((s) => s.setPanelTab);
-  const steps: { id: string; tool: AddTool | null }[] = [
-    { id: "media", tool: "media" },
-    { id: "cut", tool: "autocut" },
-    { id: "captions", tool: "subtitles" },
-    { id: "music", tool: "music" },
-    { id: "share", tool: null },
-  ];
+function EditorToast() {
+  const message = useEditorToast((s) => s.message);
+  if (!message) return null;
   return (
-    <nav
-      className="flex shrink-0 items-center gap-1 px-1"
-      aria-label={t("workspace.steps")}
-      data-simple-steps
+    <div
+      role="status"
+      className="pointer-events-none absolute bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-xl border border-[var(--dk-border-strong)] bg-[var(--dk-surface)] px-4 py-2 text-sm shadow-xl"
     >
-      {steps.map((s, i) => (
-        <button
-          key={s.id}
-          type="button"
-          aria-pressed={s.tool !== null && tool === s.tool}
-          onClick={() => (s.tool ? setTool(s.tool) : setPanelTab("export"))}
-          className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-            s.tool !== null && tool === s.tool
-              ? "bg-[var(--dk-accent)] text-white"
-              : "bg-[var(--dk-surface)] text-[var(--dk-text-muted)] hover:text-white"
-          }`}
-        >
-          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/25 text-[10px]">
-            {i + 1}
-          </span>
-          {t(`workspace.step.${s.id}`)}
-        </button>
-      ))}
-    </nav>
+      {message}
+    </div>
   );
 }
 

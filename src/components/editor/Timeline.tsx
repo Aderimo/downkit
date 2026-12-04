@@ -120,7 +120,7 @@ import {
   addText,
   stepSeconds,
   toggleMuteSelected,
-  toggleAudioLink,
+  toggleAudioLinkWithToast,
   rippleDeleteSelected,
   copySelected,
   pasteAtPlayhead,
@@ -419,6 +419,13 @@ export function Timeline() {
     const element = areaRef.current;
     if (!element) return;
     const onWheel = (e: WheelEvent) => {
+      // Düz tekerlek, izler sığmıyorsa alt alta kaydırır (eskiden hep yana
+      // kaydırıyor, alttaki izlere ulaşılamıyordu); Shift+tekerlek yana kaydırır.
+      const vertical = Math.abs(e.deltaY) >= Math.abs(e.deltaX);
+      if (!e.ctrlKey && !e.shiftKey && vertical) {
+        const scroller = element.closest(".overflow-y-auto") ?? element;
+        if (scroller.scrollHeight > scroller.clientHeight + 1) return;
+      }
       e.preventDefault();
       const state = useEditorStore.getState();
       const ext = timelineExtent(state.clips, state.duration);
@@ -1718,7 +1725,14 @@ function Toolbar() {
   const hint = useHint();
   const canUndo = useEditorStore((s) => s.past.length > 0);
   const canRedo = useEditorStore((s) => s.future.length > 0);
-  const hasSelection = useEditorStore((s) => s.selectedIds.length > 0);
+  // Yazı, müzik ya da efekt bloğu seçiliyken de Sil/Çoğalt çalışır (Delete tuşu gibi).
+  const hasClipSelection = useEditorStore((s) => s.selectedIds.length > 0);
+  const hasText = useEditorStore((s) => s.selectedTextId !== null);
+  const hasBlock = useBlockSelection((s) => s.blocks.length > 0);
+  const hasLayer = useLayerSelection((s) => s.id !== null);
+  const hasBlur = useBlurSelection((s) => s.id !== null);
+  const hasEffect = useEffectSelection((s) => s.id !== null);
+  const hasSelection = hasClipSelection || hasText || hasBlock || hasLayer || hasBlur || hasEffect;
   const snapping = useEditorStore((s) => s.snapping);
   const setSnapping = useEditorStore((s) => s.setSnapping);
   const clips = useEditorStore((s) => s.clips);
@@ -1769,7 +1783,7 @@ function Toolbar() {
           <ToolButton
             label={hint(t("editor.duplicate"), "duplicate")}
             onClick={duplicateSelected}
-            disabled={!hasSelection}
+            disabled={!hasClipSelection}
           >
             <Copy size={16} />
           </ToolButton>
@@ -2254,7 +2268,7 @@ function ClipMenu({
       label: detached ? t("editor.reattachAudio") : t("editor.detachAudio"),
       shortcut: key("detachAudio"),
       action: () => {
-        toggleAudioLink();
+        toggleAudioLinkWithToast();
       },
     },
     {

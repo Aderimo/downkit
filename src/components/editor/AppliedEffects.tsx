@@ -14,7 +14,7 @@ import {
 import { useEditorStore } from "../../store/editorStore";
 import { DEFAULT_LOOK, isDefaultLook, normalizeLook } from "../../lib/clipLook";
 import { refreshPlayback } from "../../lib/sequencePlayer";
-import { toggleAudioLink } from "../../lib/editorActions";
+import { toggleAudioLinkWithToast } from "../../lib/editorActions";
 import { setSpeed, type SeqClip } from "../../lib/sequence";
 
 /** Efekt denetimleri: bu klibe uygulanan her şey tek listede, her biri tek tıkla kaldırılır.
@@ -121,7 +121,7 @@ export function AppliedEffects({ clip }: { clip: SeqClip }) {
       label: t("editor.appliedDetached"),
       remove: () => {
         useEditorStore.getState().select([clip.id]);
-        toggleAudioLink();
+        toggleAudioLinkWithToast();
       },
     });
   } else if (clip.volume === 0) {

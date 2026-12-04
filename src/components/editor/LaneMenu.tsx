@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { ContextMenu } from "../ui/ContextMenu";
 import { duplicateLayer } from "../../lib/layerActions";
-import { toggleAudioLink } from "../../lib/editorActions";
+import { toggleAudioLinkWithToast } from "../../lib/editorActions";
 import { useEditorStore } from "../../store/editorStore";
 import type { LaneKind } from "../../lib/laneItems";
 
@@ -36,7 +36,7 @@ export function LaneMenu({
             label: t("laneMenu.reattach"),
             action: () => {
               useEditorStore.getState().select([linked]);
-              toggleAudioLink();
+              toggleAudioLinkWithToast();
             },
           },
         ]

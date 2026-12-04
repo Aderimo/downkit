@@ -41,7 +41,7 @@ export async function dropIntoEditor(paths: string[]): Promise<void> {
     try {
       if (kind === "music") await addMusicFile(path);
       else if (kind === "image") await addImageFile(path);
-      else await useEditorStore.getState().addSourceFile(path);
+      else await useEditorStore.getState().addSourceFile(path, true);
     } catch (err) {
       useEditorDrop.setState({
         message: err instanceof Error ? err.message : i18n.t("editor.musicFailed"),

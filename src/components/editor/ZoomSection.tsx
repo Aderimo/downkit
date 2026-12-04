@@ -1,3 +1,4 @@
+import { showEditorToast } from "../../lib/editorToast";
 import { useTranslation } from "react-i18next";
 import { MoveRight, Trash2, Zap, ZoomIn } from "lucide-react";
 import { Switch } from "../ui/Switch";
@@ -36,7 +37,9 @@ export function ZoomSection({ clip }: { clip: SeqClip }) {
       <div className="grid grid-cols-2 gap-1.5">
         <button
           type="button"
-          onClick={() => addZoomAtPlayhead()}
+          onClick={() => {
+            if (!addZoomAtPlayhead()) showEditorToast(t("zoom.cantAdd"));
+          }}
           className="flex items-center justify-center gap-1 rounded-lg bg-[var(--dk-accent)] px-2 py-1.5 text-[11px] font-bold text-white"
         >
           <ZoomIn size={13} />
@@ -44,7 +47,9 @@ export function ZoomSection({ clip }: { clip: SeqClip }) {
         </button>
         <button
           type="button"
-          onClick={() => addZoomAtPlayhead(true)}
+          onClick={() => {
+            if (!addZoomAtPlayhead(true)) showEditorToast(t("zoom.cantAdd"));
+          }}
           className="flex items-center justify-center gap-1 rounded-lg border border-[var(--dk-border)] px-2 py-1.5 text-[11px] hover:border-[var(--dk-accent)]"
         >
           <Zap size={13} />

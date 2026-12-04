@@ -9,13 +9,10 @@ import {
 import "dockview-react/dist/styles/dockview.css";
 import i18n from "../../i18n";
 import {
-  FIXED_PANELS,
   PANEL_IDS,
-  rememberLayout,
-  restoreWorkspace,
+  buildSimpleLayout,
   setWorkspaceApi,
   useWorkspaceStore,
-  type PanelId,
 } from "../../lib/workspaces";
 import {
   InspectorPanel,
@@ -41,15 +38,10 @@ const THEME: DockviewTheme = {
   dndTabIndicator: "line",
 };
 
-/** Sekme: Video ve Zaman çizelgesi kapatılamaz. */
+/** Sekme: basit düzende hiçbir panel kapatılamaz (kaybolan panel geri
+ * bulunamıyordu). */
 function Tab(props: IDockviewPanelHeaderProps) {
-  return (
-    <DockviewDefaultTab
-      {...props}
-      hideClose={FIXED_PANELS.includes(props.api.id as PanelId)}
-      data-panel-tab={props.api.id}
-    />
-  );
+  return <DockviewDefaultTab {...props} hideClose data-panel-tab={props.api.id} />;
 }
 
 export function Workspace() {
@@ -79,19 +71,14 @@ export function Workspace() {
   function onReady({ api }: DockviewReadyEvent) {
     setWorkspaceApi(api);
     const width = hostRef.current?.clientWidth ?? window.innerWidth;
-    restoreWorkspace(api, useWorkspaceStore.getState().active, width);
+    buildSimpleLayout(api, width);
     const syncOpen = () =>
       useWorkspaceStore
         .getState()
         .setOpen(PANEL_IDS.filter((id) => api.getPanel(id)?.api.isVisible));
     syncOpen();
-    // Yerleşim değişince (sürükleme, boyut, kapatma) son hâl saklanır; sık yazmasın diye gecikmeli.
     let timer = 0;
-    const changed = api.onDidLayoutChange(() => {
-      syncOpen();
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => rememberLayout(api), 400);
-    });
+    const changed = api.onDidLayoutChange(() => syncOpen());
     const active = api.onDidActivePanelChange(syncOpen);
     disposers.current.push(
       () => changed.dispose(),
@@ -108,6 +95,7 @@ export function Workspace() {
         defaultTabComponent={Tab}
         theme={THEME}
         dndStrategy="pointer"
+        disableDnd
         floatingGroupDragHandle="titlebar"
         onReady={onReady}
         // Ekran okuyucu duyuruları uygulamanın dilinde.

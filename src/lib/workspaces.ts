@@ -125,7 +125,7 @@ const TITLE_KEY: Record<PanelId, string> = {
 };
 
 const CONSTRAINTS: Partial<Record<PanelId, { minimumWidth?: number; minimumHeight?: number }>> = {
-  tools: { minimumWidth: 64 },
+  tools: { minimumWidth: 74 },
   viewer: { minimumWidth: 280, minimumHeight: 180 },
   phone: { minimumWidth: 150 },
   inspector: { minimumWidth: 280 },
@@ -294,6 +294,34 @@ export function reopenPanel(api: DockviewApi, id: PanelId) {
 }
 
 /** Düzenin son hâlini (ya da kendisini) yükler; olmazsa hazır düzene döner. */
+/** Basit düzenleyicinin sabit yerleşimi: solda araçlar, ortada video, sağda
+ * ayarlar, altta zaman çizelgesi. Paneller sürüklenip kaybolmaz. */
+export function buildSimpleLayout(api: DockviewApi, width: number) {
+  api.clear();
+  const narrow = width < 1200;
+  const screenH = typeof window === "undefined" ? 900 : window.innerHeight;
+  addPanel(api, "viewer");
+  addPanel(
+    api,
+    "timeline",
+    { direction: "below" },
+    { height: Math.round(Math.min(420, Math.max(220, screenH * 0.36))) },
+  );
+  addPanel(
+    api,
+    "tools",
+    { referencePanel: "viewer", direction: "left" },
+    { width: narrow ? 250 : 290 },
+  );
+  addPanel(
+    api,
+    "inspector",
+    { referencePanel: "viewer", direction: "right" },
+    { width: narrow ? 280 : 320 },
+  );
+  api.getPanel("viewer")?.api.setActive();
+}
+
 export function restoreWorkspace(api: DockviewApi, id: string, width: number) {
   const s = useWorkspaceStore.getState();
   const layout = s.modified[id] ?? s.custom.find((c) => c.id === id)?.layout;

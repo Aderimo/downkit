@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { detachAudio, isDetached, reattachAudio, type DetachSource } from "./audioDetach";
+import {
+  detachAudio,
+  dropOrphanedMusic,
+  duplicateLinkedMusic,
+  isDetached,
+  reattachAudio,
+  splitLinkedMusic,
+  type DetachSource,
+} from "./audioDetach";
 import type { SeqClip } from "./sequence";
 
 const sources: DetachSource[] = [
@@ -63,5 +71,54 @@ describe("sesi ayır", () => {
     expect(r.clips.find((c) => c.id === "a")?.volume).toBe(1.5);
     expect(r.clips.find((c) => c.id === "b")?.volume).toBe(0);
     expect(r.music.map((m) => m.linkedClipId)).toEqual(["b"]);
+  });
+});
+
+describe("ayrılmış ses klibiyle birlikte", () => {
+  const clip = (id: string, start: number, srcStart: number, srcEnd: number) => ({
+    id,
+    sourceId: "s",
+    track: 0,
+    start,
+    srcStart,
+    srcEnd,
+    speed: 1,
+    name: "",
+  });
+  const music = (linked: string) => ({
+    id: "m1",
+    path: "kayit.mp4",
+    name: "kayit",
+    start: 0,
+    srcStart: 0,
+    length: 10,
+    sourceDuration: 10,
+    volume: 1,
+    fadeIn: 0,
+    fadeOut: 0,
+    lane: 0,
+    linkedClipId: linked,
+  });
+
+  it("klip bölününce ses de bölünür ve ikinci parça yeni klibe bağlanır", () => {
+    const before = [clip("a", 0, 0, 10)];
+    const after = [clip("a", 0, 0, 4), clip("b", 4, 4, 10)];
+    let n = 0;
+    const out = splitLinkedMusic(before, after, [music("a")], () => `n${++n}`);
+    expect(out).toHaveLength(2);
+    expect(out[0]).toMatchObject({ linkedClipId: "a", length: 4 });
+    expect(out[1]).toMatchObject({ linkedClipId: "b", start: 4, srcStart: 4, length: 6 });
+  });
+
+  it("silinen klibin sesi kalmaz, çoğaltılan klibin sesi kopyalanır", () => {
+    expect(dropOrphanedMusic([clip("x", 0, 0, 5)], [music("a")])).toEqual([]);
+    const out = duplicateLinkedMusic(
+      [music("a")],
+      clip("a", 0, 0, 10),
+      clip("c", 10, 0, 10),
+      () => "m2",
+    );
+    expect(out).toHaveLength(2);
+    expect(out[1]).toMatchObject({ id: "m2", start: 10, linkedClipId: "c" });
   });
 });

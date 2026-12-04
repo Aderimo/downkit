@@ -36,7 +36,6 @@ import { HelpTip } from "../ui/HelpTip";
 import { EffectBlockControls } from "./EffectBlockControls";
 import { FxAmounts } from "./FxAmounts";
 import { FxBrowser } from "./FxBrowser";
-import { GradePanel } from "./GradePanel";
 import { effectKey, type EffectItem } from "../../lib/effectLane";
 import { applyEffectCard, updateEffect, useEffectSelection } from "../../lib/effectActions";
 
@@ -301,7 +300,6 @@ export function ColorPanel() {
         field="temperature"
         disabled={!hasTarget}
       />
-      <GradePanel grade={look.grade} disabled={!hasTarget} />
       <ApplyAllRow look={look} disabled={!hasTarget || isDefaultLook(look)} />
     </div>
   );

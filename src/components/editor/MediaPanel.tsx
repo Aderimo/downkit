@@ -28,10 +28,12 @@ export function MediaPanel() {
   const [query, setQuery] = useState("");
   const dropMessage = useEditorDrop((s) => s.message);
 
-  // Birden çok dosya: sırayla eklenir (her biri probe edilir).
+  // Birden çok dosya: sırayla eklenir (her biri probe edilir) ve zaman
+  // çizelgesinin sonuna yan yana dizilir (eskiden yalnızca kutuya ekleniyor,
+  // her birini elle sürüklemek gerekiyordu).
   const importFiles = useCallback(async (paths: string[]) => {
     for (const path of paths) {
-      await useEditorStore.getState().addSourceFile(path);
+      await useEditorStore.getState().addSourceFile(path, true);
     }
   }, []);
 

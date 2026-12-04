@@ -1,4 +1,4 @@
-import { clipFades, clipVolume, type SeqClip } from "./sequence";
+import { clipEnd, clipFades, clipVolume, type SeqClip } from "./sequence";
 import type { MusicItem } from "./layers";
 
 // "Sesi ayır": klibin sesi aynı dosyanın aynı aralığından bir ses bloğu olarak
@@ -43,7 +43,9 @@ export function detachAudio(
       noAudio += 1;
       return clip;
     }
-    if (Math.abs(clip.speed - 1) > 1e-6) {
+    // Hızı değişmiş, ters ya da dondurulmuş klibin sesi düz bir ses bloğuyla
+    // karşılanamaz (ters klipte ses ileri çalar, donmuş karede ses sürerdi).
+    if (Math.abs(clip.speed - 1) > 1e-6 || clip.reverse || clip.freezeAt !== undefined) {
       skippedSpeed += 1;
       return clip;
     }
@@ -92,3 +94,83 @@ export function reattachAudio(
 /** Klibin sesi ayrılmış mı. */
 export const isDetached = (music: readonly MusicItem[], clipId: string) =>
   music.some((m) => m.linkedClipId === clipId);
+
+const EPS = 1e-6;
+
+/**
+ * Klip bölününce ona bağlı ayrılmış ses de aynı yerden bölünür; ikinci parça
+ * yeni klibe bağlanır. Eskiden ses ilk parçada kalıyor, ikinci parça sessiz
+ * (ses düzeyi 0) olarak kalıyordu.
+ */
+export function splitLinkedMusic(
+  before: readonly SeqClip[],
+  after: readonly SeqClip[],
+  music: readonly MusicItem[],
+  newId: () => string,
+): MusicItem[] {
+  const known = new Set(before.map((c) => c.id));
+  const created = after.filter((c) => !known.has(c.id));
+  if (created.length === 0) return [...music];
+  let out = [...music];
+  for (const tail of created) {
+    // Bölünen klibin ilk parçası: aynı kaynak ve iz, sonu yeni parçanın başında.
+    const head = after.find(
+      (c) =>
+        known.has(c.id) &&
+        c.sourceId === tail.sourceId &&
+        c.track === tail.track &&
+        Math.abs(clipEnd(c) - tail.start) < 1e-3,
+    );
+    if (!head) continue;
+    const t = tail.start;
+    out = out.flatMap((m) => {
+      if (m.linkedClipId !== head.id) return [m];
+      const end = m.start + m.length;
+      if (t <= m.start + EPS || t >= end - EPS) {
+        // Ses bölme noktasının tamamen ötesindeyse yeni parçaya geçer.
+        return m.start >= t - EPS ? [{ ...m, linkedClipId: tail.id }] : [m];
+      }
+      const first = t - m.start;
+      return [
+        { ...m, length: first, fadeOut: 0 },
+        {
+          ...m,
+          id: newId(),
+          start: t,
+          srcStart: m.srcStart + first,
+          length: end - t,
+          fadeIn: 0,
+          linkedClipId: tail.id,
+        },
+      ];
+    });
+  }
+  return out;
+}
+
+/** Silinen kliplere bağlı ayrılmış sesler de gider (sahipsiz ses kalmasın). */
+export function dropOrphanedMusic(
+  clips: readonly SeqClip[],
+  music: readonly MusicItem[],
+): MusicItem[] {
+  const ids = new Set(clips.map((c) => c.id));
+  return music.filter((m) => !m.linkedClipId || ids.has(m.linkedClipId));
+}
+
+/** Çoğaltılan klibin ayrılmış sesi de kopyalanır (kopya sessiz kalmasın). */
+export function duplicateLinkedMusic(
+  music: readonly MusicItem[],
+  fromClip: SeqClip,
+  toClip: SeqClip,
+  newId: () => string,
+): MusicItem[] {
+  const copies = music
+    .filter((m) => m.linkedClipId === fromClip.id)
+    .map((m) => ({
+      ...m,
+      id: newId(),
+      start: m.start + (toClip.start - fromClip.start),
+      linkedClipId: toClip.id,
+    }));
+  return [...music, ...copies];
+}
