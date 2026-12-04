@@ -19,6 +19,38 @@ const JITTER_FRAMES: i64 = 480;
 /// Bir kaynak yazılan konumun bu kadar önüne geçerse (saat kayması) fazlası atılır.
 const MAX_AHEAD_FRAMES: i64 = RATE as i64 * 2;
 
+/// Zaman damgası bundan daha eskiyse (sürücü gecikmesi, iş parçacığı geç uyandı)
+/// paket yeniden konumlanır; yoksa yazılan konumun gerisinde kalıp atılırdı.
+const MAX_STAMP_LAG: Ticks = 1_500_000;
+/// Yeniden konumlanan paketin hedef gecikmesi (20 ms).
+const REBASE_LAG: Ticks = 200_000;
+
+/// Sürücünün paket zamanını (QPC) düzeltir. Bazı USB / Bluetooth / sanal
+/// mikrofonlar paketleri sürekli 100 ms'den geç teslim eder ya da yanlış saat
+/// verir; bu paketler eskiden karıştırıcıda "geç kaldı" diye atılıyor ve mikrofon
+/// izi tamamen sessiz kalıyordu. Düzeltme bir kaydırma olarak tutulur ki ardışık
+/// paketler birbirine bitişik kalsın.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct StampFix {
+    offset: Ticks,
+}
+
+impl StampFix {
+    /// `qpc`: sürücünün verdiği zaman (0 = yok), `now`: şimdiki zaman.
+    pub fn apply(&mut self, qpc: u64, now: Ticks) -> Ticks {
+        if qpc == 0 {
+            return now - REBASE_LAG;
+        }
+        let at = qpc as i64 + self.offset;
+        let lag = now - at;
+        if !(-REBASE_LAG..=MAX_STAMP_LAG).contains(&lag) {
+            self.offset = now - REBASE_LAG - qpc as i64;
+            return now - REBASE_LAG;
+        }
+        at
+    }
+}
+
 pub fn ticks_to_frames(ticks: Ticks) -> i64 {
     (ticks as i128 * RATE as i128 / TICKS_PER_SEC as i128) as i64
 }
@@ -189,7 +221,8 @@ impl Mixer {
         wide
     }
 
-    /// Son okumadan beri her kaynağın en yüksek seviyesi (seviye göstergesi için).
+    /// Son okumadan beri her kaynağın en yüksek seviyesi (karışım sonrası; testler için).
+    #[cfg(test)]
     pub fn take_peaks(&mut self) -> Vec<f32> {
         self.tracks
             .iter_mut()
@@ -264,7 +297,7 @@ impl Resampler {
 }
 
 /// Aygıtın kanal düzenini stereoya çevirir. Çok kanallıda orta kanal iki yana,
-/// arka kanallar yarım güçte eklenir (5.1/7.1 hoparlör kurulumu).
+/// arka ve yan kanallar yarım güçte eklenir (5.1/7.1 hoparlör kurulumu).
 pub fn to_stereo(data: &[f32], channels: usize) -> Vec<f32> {
     match channels {
         0 => Vec::new(),
@@ -279,13 +312,136 @@ pub fn to_stereo(data: &[f32], channels: usize) -> Vec<f32> {
                 } else {
                     (0.0, 0.0)
                 };
-                [f[0] + center + back_l, f[1] + center + back_r]
+                let (side_l, side_r) = if channels >= 8 {
+                    (f[6] * 0.5, f[7] * 0.5)
+                } else {
+                    (0.0, 0.0)
+                };
+                [
+                    f[0] + center + back_l + side_l,
+                    f[1] + center + back_r + side_r,
+                ]
             })
             .collect(),
     }
 }
 
-/// Aygıtın örnek biçimini f32'ye çevirir: 32 bit kayan nokta ya da 16/24/32 bit tam sayı.
+/// Mikrofonun kanal düzenini stereoya çevirir. Mikrofon dizileri (3+ kanal)
+/// hoparlör düzeni değildir: ilk iki kanalın ortalaması iki yana verilir.
+pub fn mic_to_stereo(data: &[f32], channels: usize) -> Vec<f32> {
+    match channels {
+        0 => Vec::new(),
+        1 | 2 => to_stereo(data, channels),
+        _ => data
+            .chunks_exact(channels)
+            .flat_map(|f| {
+                let v = (f[0] + f[1]) * 0.5;
+                [v, v]
+            })
+            .collect(),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ChannelMode {
+    Detecting,
+    Stereo,
+    Left,
+    Right,
+}
+
+/// İki kanallı mikrofonlarda (ses kartları: mikrofon yalnız 1. girişte) ses tek
+/// kulakta kalmasın. İlk ~1 sn'lik sesten hangi kanalın dolu olduğu anlaşılır;
+/// biri sürekli boşsa dolu kanal iki yana verilir. `mono` açıksa iki kanal
+/// tek kanala indirilir.
+#[derive(Debug)]
+pub struct MicChannels {
+    mode: ChannelMode,
+    energy: [f64; 2],
+    frames: usize,
+    mono: bool,
+}
+
+/// Algılama için gereken sesli süre (kare).
+const DETECT_FRAMES: usize = RATE as usize;
+/// Kanalın "dolu" sayılması için en düşük ortalama güç (≈ −60 dBFS).
+const DETECT_FLOOR: f64 = 1e-6;
+
+impl MicChannels {
+    pub fn new(mono: bool) -> Self {
+        MicChannels {
+            mode: ChannelMode::Detecting,
+            energy: [0.0; 2],
+            frames: 0,
+            mono,
+        }
+    }
+
+    fn decide(&mut self) {
+        let [l, r] = self.energy;
+        self.mode = if r < l * 0.01 {
+            ChannelMode::Left
+        } else if l < r * 0.01 {
+            ChannelMode::Right
+        } else {
+            ChannelMode::Stereo
+        };
+    }
+
+    /// Stereo (LRLR) girer, düzeltilmiş stereo çıkar.
+    pub fn process(&mut self, stereo: &[f32]) -> Vec<f32> {
+        let frames = stereo.as_chunks::<2>().0;
+        if self.mode == ChannelMode::Detecting {
+            let (mut l, mut r) = (0.0f64, 0.0f64);
+            for [a, b] in frames {
+                l += (*a as f64) * (*a as f64);
+                r += (*b as f64) * (*b as f64);
+            }
+            let n = frames.len().max(1) as f64;
+            // Yalnızca sesli paketler sayılır (sessizlikte karar verilmez).
+            if (l / n).max(r / n) > DETECT_FLOOR {
+                self.energy[0] += l;
+                self.energy[1] += r;
+                self.frames += frames.len();
+                if self.frames >= DETECT_FRAMES {
+                    self.decide();
+                }
+            }
+        }
+        let mode = match self.mode {
+            // Karar verilene kadar pakete göre: biri neredeyse boşsa dolu olan.
+            ChannelMode::Detecting => {
+                let (mut l, mut r) = (0.0f32, 0.0f32);
+                for [a, b] in frames {
+                    l += a * a;
+                    r += b * b;
+                }
+                if r < l * 0.01 {
+                    ChannelMode::Left
+                } else if l < r * 0.01 {
+                    ChannelMode::Right
+                } else {
+                    ChannelMode::Stereo
+                }
+            }
+            m => m,
+        };
+        frames
+            .iter()
+            .flat_map(|[l, r]| match mode {
+                ChannelMode::Left => [*l, *l],
+                ChannelMode::Right => [*r, *r],
+                _ if self.mono => {
+                    let v = (l + r) * 0.5;
+                    [v, v]
+                }
+                _ => [*l, *r],
+            })
+            .collect()
+    }
+}
+
+/// Aygıtın örnek biçimini f32'ye çevirir: 32/64 bit kayan nokta ya da 8/16/24/32 bit tam sayı.
 pub fn decode(bytes: &[u8], bits: u16, float: bool) -> Vec<f32> {
     match (bits, float) {
         (32, true) => bytes
@@ -306,6 +462,13 @@ pub fn decode(bytes: &[u8], bits: u16, float: bool) -> Vec<f32> {
             .iter()
             .map(|b| (i32::from_le_bytes([0, b[0], b[1], b[2]]) >> 8) as f32 / 8_388_608.0)
             .collect(),
+        (8, false) => bytes.iter().map(|&b| (b as f32 - 128.0) / 128.0).collect(),
+        (64, true) => bytes
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|b| f64::from_le_bytes(*b) as f32)
+            .collect(),
         (32, false) => bytes
             .as_chunks::<4>()
             .0
@@ -314,6 +477,14 @@ pub fn decode(bytes: &[u8], bits: u16, float: bool) -> Vec<f32> {
             .collect(),
         _ => Vec::new(),
     }
+}
+
+/// `decode`un çözebildiği biçim mi.
+pub fn is_supported(bits: u16, float: bool) -> bool {
+    matches!(
+        (bits, float),
+        (32, true) | (64, true) | (8, false) | (16, false) | (24, false) | (32, false)
+    )
 }
 
 /// FFmpeg'e yazılacak ham bayt (f32, little-endian).
@@ -424,6 +595,66 @@ mod tests {
         let s24 = [0x00, 0x00, 0x40]; // 0x400000 = yarım ölçek
         assert_eq!(decode(&s24, 24, false), vec![0.5]);
         assert_eq!(decode(&0.25f32.to_le_bytes(), 32, true), vec![0.25]);
+    }
+
+    #[test]
+    fn gec_gelen_paket_zamani_yeniden_konumlanir_ve_bitisik_kalir() {
+        let mut fix = StampFix::default();
+        let now = 100 * TICKS_PER_SEC;
+        // Düzgün sürücü: 10 ms geriden gelen paket kendi zamanında.
+        assert_eq!(fix.apply((now - 100_000) as u64, now), now - 100_000);
+        // Sürekli 400 ms geriden gelen sürücü: paket şimdiye yakın konur.
+        let late = (now - 4_000_000) as u64;
+        let first = fix.apply(late, now);
+        assert_eq!(first, now - REBASE_LAG);
+        // Sonraki paket (10 ms sonra, yine 400 ms geride) bir öncekine bitişik.
+        let second = fix.apply(late + 100_000, now + 100_000);
+        assert_eq!(second - first, 100_000);
+        // Zaman damgası olmayan paket şimdiye yakın.
+        assert_eq!(fix.apply(0, now), now - REBASE_LAG);
+    }
+
+    #[test]
+    fn gec_paket_karistiricida_atilmaz() {
+        // 150 ms geç gelen paket, düzeltmeden sonra yazılan konumun önünde kalır.
+        let mut mixer = Mixer::default();
+        let track = mixer.add_track(1.0);
+        let mut fix = StampFix::default();
+        let now = 10 * TICKS_PER_SEC;
+        mixer.set_start(ticks_to_frames(now - 2_000_000));
+        let at = fix.apply((now - 3_000_000) as u64, now);
+        mixer.push(track, ticks_to_frames(at), &stereo(480, 0.5));
+        let out = mixer.render(ticks_to_frames(now + 100_000));
+        assert!(out.contains(&0.5), "paket atıldı");
+    }
+
+    #[test]
+    fn tek_kanali_dolu_mikrofon_iki_yana_verilir() {
+        let mut ch = MicChannels::new(false);
+        let left_only: Vec<f32> = (0..RATE as usize * 2).flat_map(|_| [0.3, 0.0]).collect();
+        let out = ch.process(&left_only);
+        assert_eq!(&out[0..4], &[0.3, 0.3, 0.3, 0.3]);
+        assert_eq!(ch.mode, ChannelMode::Left);
+        // Gerçek stereo kaynak olduğu gibi kalır.
+        let mut ch = MicChannels::new(false);
+        let both: Vec<f32> = (0..RATE as usize * 2).flat_map(|_| [0.3, 0.2]).collect();
+        assert_eq!(&ch.process(&both)[0..2], &[0.3, 0.2]);
+        assert_eq!(ch.mode, ChannelMode::Stereo);
+        // Tek kanal seçeneği ortalar.
+        let mut ch = MicChannels::new(true);
+        let out = ch.process(&both);
+        assert!((out[0] - 0.25).abs() < 1e-6 && (out[1] - 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn mikrofon_dizisi_surround_sayilmaz_ve_yeni_bicimler_cozulur() {
+        assert_eq!(mic_to_stereo(&[0.2, 0.4, 0.9, 0.9], 4), vec![0.3, 0.3]);
+        assert_eq!(
+            decode(&[0, 128, 255], 8, false),
+            vec![-1.0, 0.0, 127.0 / 128.0]
+        );
+        assert_eq!(decode(&0.5f64.to_le_bytes(), 64, true), vec![0.5]);
+        assert!(!is_supported(20, false));
     }
 
     #[test]

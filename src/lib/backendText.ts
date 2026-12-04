@@ -143,6 +143,7 @@ export const BACKEND_TEXT_EN: Record<string, string> = {
   "Videolar klasörü bulunamadı.": "Videos folder not found.",
   "Yalnızca .srt, .vtt ve .json dosyaları açılabilir.":
     "Only .srt, .vtt and .json files can be opened.",
+  "Windows ayarları açılamadı.": "Couldn't open Windows Settings.",
   "Yalnızca PNG, JPEG ve WebP görüntüler açılabilir.":
     "Only PNG, JPEG and WebP images can be opened.",
   "Yazı okunamadı.": "Couldn't read the text.",

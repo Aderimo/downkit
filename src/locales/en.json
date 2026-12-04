@@ -1602,7 +1602,8 @@
       "marked": "Moment marked",
       "markedDetail": "Shows up on the editor timeline",
       "markerNeedsActive": "Start recording or instant replay to mark a moment",
-      "gameDetected": "{{name}} opened: instant replay started"
+      "gameDetected": "{{name}} opened: instant replay started",
+      "audioIssue": "Audio problem"
     },
     "hotkeyReady": "Working",
     "hotkeyDetected": "Detected",
@@ -1695,7 +1696,37 @@
     "replayOnGame": "Start when a game opens",
     "replayOnGameHint": "When a full-screen game comes to the front, instant replay turns on by itself and turns off when the game closes. Browsers and video players don't count.",
     "micSeparate": "Also record the mic to its own audio track",
-    "micSeparateHint": "The file gets 2 audio tracks: track 1 has everything (what every player plays), track 2 is the mic only. Turn on if you want to edit your voice separately later."
+    "micSeparateHint": "The file gets 2 audio tracks: track 1 has everything (what every player plays), track 2 is the mic only. Turn on if you want to edit your voice separately later.",
+    "audioSource": {
+      "system": "Computer sound",
+      "microphone": "Microphone"
+    },
+    "audioTurnOn": "Turn on: {{source}}",
+    "audioTurnOff": "Turn off: {{source}}",
+    "audioOff": "off — not recorded",
+    "audioIssue": {
+      "blocked": "Windows has blocked microphone access, so your voice won't be recorded. Turn on \"Let desktop apps access your microphone\" in Settings.",
+      "inUse": "{{source}} is held by another program. Close it or turn off \"exclusive control\" in Windows sound settings.",
+      "missing": "{{source}} device not found. Make sure it's plugged in.",
+      "silent": "No sound is coming from the microphone. It may be muted, or the wrong microphone is selected.",
+      "unsupported": "The audio format of {{source}} isn't supported. Set it to 48000 Hz in Windows sound settings.",
+      "switched": "The device you chose isn't connected; using the Windows default.",
+      "noMic": "No microphone is connected to this computer.",
+      "noSpeaker": "This computer has no audio output device."
+    },
+    "audioFixPrivacy": "Allow access",
+    "audioFixSound": "Sound settings",
+    "micHint": "Microphone is off: your voice won't be in recordings.",
+    "micHintOn": "Turn on microphone",
+    "micHintNo": "Keep it off",
+    "defaultMicNamed": "Windows default ({{name}})",
+    "defaultSpeakerNamed": "Windows default ({{name}})",
+    "refreshDevices": "Refresh devices",
+    "noiseLevel": "Noise suppression strength",
+    "noiseLight": "Light (never cuts speech)",
+    "noiseStrong": "Strong (lowers the mic when you're not talking)",
+    "micMono": "Make microphone mono",
+    "micMonoHint": "Turn on if your voice is only in one ear (audio interface mics)."
   },
   "themes": {
     "midnight": {

@@ -6,7 +6,13 @@ import { RecorderSettingsCard } from "../components/recorder/RecorderSettingsCar
 import { RecordingsLibrary } from "../components/recorder/RecordingsLibrary";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { useRecorderStore } from "../store/recorderStore";
-import { refreshSources, resolveOutputDir } from "../lib/recorder";
+import {
+  refreshSources,
+  resolveOutputDir,
+  startAudioMonitor,
+  stopAudioMonitor,
+} from "../lib/recorder";
+import { useRecorderSettings } from "../lib/recorderSettings";
 import { formatBytes, formatDuration } from "../lib/format";
 import { revealInFolder } from "../lib/tauri-api";
 
@@ -23,6 +29,33 @@ export function RecordScreen({
   const lastSaved = useRecorderStore((s) => s.lastSaved);
   const notice = useRecorderStore((s) => s.notice);
   const patch = useRecorderStore((s) => s.patch);
+
+  // Kayıt öncesi ses testi: ekran açıkken ve oturum yokken seçili seslerin
+  // seviyesi gösterilir; ses ayarı değişince yeniden kurulur, pencere gizlenince durur.
+  const audioKey = useRecorderSettings((s) =>
+    JSON.stringify([
+      s.systemAudio,
+      s.systemAudioId,
+      s.systemVolume,
+      s.microphone,
+      s.microphoneId,
+      s.microphoneVolume,
+      s.noiseSuppression,
+      s.noiseLevel,
+      s.microphoneMono,
+    ]),
+  );
+  const live = useRecorderStore((s) => s.status.recording !== null || s.status.replay !== null);
+  useEffect(() => {
+    const sync = () => {
+      if (live || document.visibilityState === "hidden") void stopAudioMonitor();
+      else void startAudioMonitor();
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [audioKey, live]);
+  useEffect(() => () => void stopAudioMonitor(), []);
 
   useEffect(() => {
     void refreshSources();

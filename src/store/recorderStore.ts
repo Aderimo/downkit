@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type {
+  AudioState,
   EncoderInfo,
   RecorderSources,
   RecorderStatus,
@@ -31,12 +32,14 @@ interface RecorderStore {
   hotkeyErrors: Partial<Record<RecorderHotkey, string>>;
   /** Windows'a kaydedilmiş, çalışan kısayollar. */
   activeHotkeys: RecorderHotkey[];
+  /** Kayıt öncesi ses testinin kaynakları (aygıt, sorun); test kapalıysa null. */
+  monitorAudio: AudioState[] | null;
   /** Son basılan kısayol (sayfada "Algılandı" göstermek için). */
   lastHotkey: { key: RecorderHotkey; at: number } | null;
   patch: (patch: Partial<RecorderStore>) => void;
 }
 
-export const EMPTY_STATUS: RecorderStatus = { recording: null, replay: null };
+export const EMPTY_STATUS: RecorderStatus = { recording: null, replay: null, audio: [] };
 
 export const useRecorderStore = create<RecorderStore>((set) => ({
   status: EMPTY_STATUS,
@@ -53,6 +56,7 @@ export const useRecorderStore = create<RecorderStore>((set) => ({
   hotkeyErrors: {},
   activeHotkeys: [],
   lastHotkey: null,
+  monitorAudio: null,
   patch: (patch) => set(patch),
 }));
 

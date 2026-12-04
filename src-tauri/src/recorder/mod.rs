@@ -15,6 +15,7 @@ mod denoise;
 pub mod gpu;
 pub(crate) mod library;
 pub mod mixer;
+pub mod monitor;
 mod pipeline;
 mod probe_cache;
 mod replay;
@@ -90,6 +91,20 @@ struct Replay {
 pub struct CaptureOptions {
     pub target: CaptureTarget,
     pub video: VideoOptions,
+    #[serde(flatten)]
+    pub audio: AudioOptions,
+}
+
+impl CaptureOptions {
+    fn audio_plan(&self) -> AudioPlan {
+        self.audio.audio_plan()
+    }
+}
+
+/// Ses ayarları (kayıt öncesi ses testi de yalnızca bunları alır).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioOptions {
     #[serde(default)]
     pub system_audio: bool,
     #[serde(default = "one")]
@@ -104,23 +119,25 @@ pub struct CaptureOptions {
     #[serde(default = "one")]
     pub microphone_volume: f32,
     /// Mikrofonda gürültü engelleme (RNNoise).
-    #[serde(default = "yes")]
+    #[serde(default)]
     pub noise_suppression: bool,
+    /// Gürültü engelleme düzeyi: "light" (varsayılan, konuşma kesilmez) ya da "strong".
+    #[serde(default)]
+    pub noise_level: Option<String>,
+    /// İki kanallı mikrofonu tek kanala indir.
+    #[serde(default)]
+    pub microphone_mono: bool,
     /// Mikrofon ayrı ses izine de kaydedilsin (1. iz: her şey, 2. iz: yalnızca mikrofon).
     #[serde(default)]
     pub microphone_separate: bool,
-}
-
-fn yes() -> bool {
-    true
 }
 
 fn one() -> f32 {
     1.0
 }
 
-impl CaptureOptions {
-    fn audio_plan(&self) -> AudioPlan {
+impl AudioOptions {
+    pub fn audio_plan(&self) -> AudioPlan {
         AudioPlan {
             system: self.system_audio.then(|| {
                 (
@@ -131,8 +148,15 @@ impl CaptureOptions {
             microphone: self.microphone.then(|| {
                 (
                     self.microphone_id.clone().filter(|id| !id.is_empty()),
-                    self.microphone_volume.clamp(0.0, 3.0),
-                    self.noise_suppression,
+                    audio::CaptureSettings {
+                        gain: self.microphone_volume.clamp(0.0, 3.0),
+                        denoise: match (self.noise_suppression, self.noise_level.as_deref()) {
+                            (false, _) => audio::Denoise::Off,
+                            (true, Some("strong")) => audio::Denoise::Strong,
+                            (true, _) => audio::Denoise::Light,
+                        },
+                        mono: self.microphone_mono,
+                    },
                 )
             }),
             separate_mic: self.microphone && self.microphone_separate,
@@ -172,6 +196,8 @@ pub struct SavedRecording {
 pub struct Status {
     recording: Option<RecordingStatus>,
     replay: Option<ReplayStatus>,
+    /// Açık oturumun (kayıt, yoksa anlık tekrar) ses kaynakları: aygıt ve sorun.
+    audio: Vec<pipeline::AudioState>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -893,7 +919,18 @@ async fn snapshot(s: &Recorder) -> Status {
         }
         None => None,
     };
-    Status { recording, replay }
+    let audio = s
+        .recording
+        .as_ref()
+        .map(|r| &r.pipeline)
+        .or(s.replay.as_ref().map(|r| &r.pipeline))
+        .map(Pipeline::audio_states)
+        .unwrap_or_default();
+    Status {
+        recording,
+        replay,
+        audio,
+    }
 }
 
 /// Kaynak seviyeleri (0–1, son okumadan beri tepe): sistem sesi, mikrofon
@@ -1089,6 +1126,7 @@ async fn give_up_replay(app: &AppHandle, dir: &Path, detail: String) {
 
 /// Program kapanırken: kayıt düzgün kapatılıp MP4'e aktarılır, anlık tekrar bırakılır.
 pub async fn shutdown(app: &AppHandle) {
+    monitor::stop().await;
     let (recording, replay) = {
         let mut s = state(app).lock().await;
         (s.recording.take(), s.replay.take())

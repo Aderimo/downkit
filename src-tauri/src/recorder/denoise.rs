@@ -24,6 +24,9 @@ const GATE_RELEASE: f32 = 0.08;
 
 pub struct Denoiser {
     state: Box<DenoiseState<'static>>,
+    /// Güçlü: konuşma kapısı da çalışır. Hafif: yalnızca RNNoise (kapı yok);
+    /// kısık, Bluetooth ya da işlenmiş mikrofonlarda konuşma kesilmesin diye varsayılan.
+    gate: bool,
     /// Henüz tam kare olmamış mono örnekler.
     pending: Vec<f32>,
     /// Konuşma kapısının o anki kazancı.
@@ -43,7 +46,14 @@ fn gate_gain(voice: f32) -> f32 {
 
 impl Default for Denoiser {
     fn default() -> Self {
+        Denoiser::new(true)
+    }
+}
+
+impl Denoiser {
+    pub fn new(gate: bool) -> Self {
         Denoiser {
+            gate,
             state: DenoiseState::new(),
             pending: Vec::with_capacity(FRAME * 2),
             gain: 1.0,
@@ -51,9 +61,7 @@ impl Default for Denoiser {
             next_voice: 0,
         }
     }
-}
 
-impl Denoiser {
     /// 48 kHz stereo (LRLR) girer, gürültüsü alınmış stereo çıkar.
     /// Dönen ikinci değer: çıktının ilk karesi girdinin ilk karesinden kaç kare
     /// önceye denk gelir (önceki paketten kalan kısım).
@@ -75,7 +83,11 @@ impl Denoiser {
             let voice = self.state.process_frame(&mut cleaned, chunk);
             self.voices[self.next_voice] = voice;
             self.next_voice = (self.next_voice + 1) % VOICE_WINDOW;
-            let target = gate_gain(self.voices.iter().copied().fold(1.0, f32::min));
+            let target = if self.gate {
+                gate_gain(self.voices.iter().copied().fold(1.0, f32::min))
+            } else {
+                1.0
+            };
             let rate = if target > self.gain {
                 GATE_ATTACK
             } else {
@@ -176,6 +188,15 @@ mod tests {
             "gürültü yeterince kısılmadı: çıktı {output_rms}, kapı kazancı {}",
             d.gain
         );
+    }
+
+    #[test]
+    fn hafif_modda_kapi_kismaz() {
+        let mut d = Denoiser::new(false);
+        for _ in 0..20 {
+            d.process(&vec![0.0; FRAME * 10 * 2]);
+        }
+        assert_eq!(d.gain, 1.0);
     }
 
     #[test]

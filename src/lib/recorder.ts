@@ -53,7 +53,9 @@ import {
   replayStart,
   replayStop,
   recorderAppRunning,
+  recorderAudioMonitor,
   recorderFullscreenApp,
+  onRecorderMonitor,
   textFileWrite,
 } from "./tauri-api";
 import {
@@ -65,8 +67,8 @@ import {
   resetRecordingMarkers,
   takeRecordingMarkers,
 } from "./markers";
-import { useRecorderStore, type RecorderPending } from "../store/recorderStore";
-import type { CaptureOptions, CaptureTarget, SavedRecording } from "../types/recorder";
+import { isRecorderActive, useRecorderStore, type RecorderPending } from "../store/recorderStore";
+import type { AudioState, CaptureOptions, CaptureTarget, SavedRecording } from "../types/recorder";
 
 const store = () => useRecorderStore.getState();
 const patch = (p: Parameters<ReturnType<typeof store>["patch"]>[0]) => store().patch(p);
@@ -172,16 +174,75 @@ async function buildOptions(
         encoder: settings.encoder,
         speed: settings.speed,
       },
-      systemAudio: settings.systemAudio,
-      systemAudioId: settings.systemAudioId,
-      systemVolume: settings.systemVolume,
-      microphone: settings.microphone,
-      microphoneId: settings.microphoneId,
-      microphoneVolume: settings.microphoneVolume,
-      noiseSuppression: settings.noiseSuppression,
-      microphoneSeparate: settings.microphoneSeparate,
+      ...audioOptions(settings),
     },
   };
+}
+
+/** Ayarlardaki ses seçenekleri (kayıt ve kayıt öncesi ses testi aynısını kullanır). */
+function audioOptions(settings: RecorderSettings) {
+  return {
+    systemAudio: settings.systemAudio,
+    systemAudioId: settings.systemAudioId,
+    systemVolume: settings.systemVolume,
+    microphone: settings.microphone,
+    microphoneId: settings.microphoneId,
+    microphoneVolume: settings.microphoneVolume,
+    noiseSuppression: settings.noiseSuppression,
+    noiseLevel: settings.noiseLevel,
+    microphoneMono: settings.microphoneMono,
+    microphoneSeparate: settings.microphoneSeparate,
+  };
+}
+
+// ——— Kayıt öncesi ses testi ———
+
+let monitorKey: string | null = null;
+
+/** Kayıt ekranı açıkken seçili seslerin seviyesini gösterir (kayıt yokken).
+ * Ayar değişince yeniden kurulur; aynı ayarla tekrar çağrı bir şey yapmaz. */
+export async function startAudioMonitor(): Promise<void> {
+  const settings = getRecorderSettings();
+  const options = audioOptions(settings);
+  const key = JSON.stringify(options);
+  if (key === monitorKey) return;
+  monitorKey = key;
+  if (!settings.systemAudio && !settings.microphone) {
+    await stopAudioMonitor();
+    return;
+  }
+  try {
+    await recorderAudioMonitor(options);
+  } catch {
+    monitorKey = null;
+  }
+}
+
+export async function stopAudioMonitor(): Promise<void> {
+  monitorKey = null;
+  patch({ monitorAudio: null });
+  try {
+    await recorderAudioMonitor(null);
+  } catch {
+    // Tauri dışında ses testi yok.
+  }
+}
+
+/** Kayıt ya da anlık tekrar sırasında yeni çıkan ses sorunu bir kez bildirilir. */
+let announcedIssues = new Set<string>();
+
+function announceAudioIssues(audio: AudioState[] | undefined) {
+  const live = audio ?? [];
+  const current = new Set(live.filter((a) => a.issue).map((a) => `${a.source}:${a.issue}`));
+  for (const key of current) {
+    if (announcedIssues.has(key)) continue;
+    const [source, issue] = key.split(":");
+    void feedback(
+      "error",
+      t(`recorder.audioIssue.${issue}`, { source: t(`recorder.audioSource.${source}`) }),
+    );
+  }
+  announcedIssues = current;
 }
 
 /** Tek seferde bir kayıt işlemi. Başka biri sürerken basılan kısayol sessizce
@@ -386,7 +447,8 @@ function saveMarkers(saved: SavedRecording) {
 function onSaved(saved: SavedRecording) {
   saveMarkers(saved);
   patch({ lastSaved: saved });
-  if (getSettings().soundOnSave) playChime();
+  // Zil sistem sesinden çalar: kayıt ya da anlık tekrar sürerken çalarsa kayda girer.
+  if (getSettings().soundOnSave && !isRecorderActive()) playChime();
   void refreshRecordings();
   void feedback(
     "saved",
@@ -558,8 +620,18 @@ let initialized = false;
 export async function initRecorder(): Promise<void> {
   if (initialized) return;
   initialized = true;
-  await onRecorderStatus((status) => patch({ status }));
+  await onRecorderStatus((status) => {
+    patch({ status });
+    announceAudioIssues(status.audio);
+  });
   await onRecorderLevels((levels) => setLevels(levels));
+  await onRecorderMonitor(({ levels, audio }) => {
+    // Oturum varken göstergeyi oturumun seviyeleri sürer.
+    if (isRecorderActive()) return;
+    setLevels(levels);
+    const prev = store().monitorAudio;
+    if (JSON.stringify(prev) !== JSON.stringify(audio)) patch({ monitorAudio: audio });
+  });
   await onRecorderSaved((saved) => onSaved(saved));
   await onRecorderError((e) => {
     logEvent("error", `Kayıt (${e.kind}): ${e.message}`, e.detail);

@@ -1,6 +1,19 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Cpu, Film, FolderOpen, Mic, Monitor, Rewind, Save, Square, Volume2 } from "lucide-react";
+import {
+  Cpu,
+  Film,
+  FolderOpen,
+  Mic,
+  MicOff,
+  Monitor,
+  Rewind,
+  Save,
+  Square,
+  TriangleAlert,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { useRecorderStore } from "../../store/recorderStore";
 import {
   REPLAY_MAX_SECONDS,
@@ -11,6 +24,7 @@ import {
 } from "../../lib/recorderSettings";
 import { replayLengthText, saveReplay, toggleRecording, toggleReplay } from "../../lib/recorder";
 import { formatBytes, formatDuration } from "../../lib/format";
+import { openSoundSettings } from "../../lib/tauri-api";
 import {
   hotkeyLabel,
   resolveSource,
@@ -84,8 +98,14 @@ function LevelMeter({ icon, label, index }: { icon: ReactNode; label: string; in
   }, [index]);
 
   return (
-    <div className="flex items-center gap-2" title={label}>
-      <span className="text-[var(--dk-text-muted)]">{icon}</span>
+    <div
+      className="flex items-center gap-2"
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={1}
+    >
+      {icon ? <span className="text-[var(--dk-text-muted)]">{icon}</span> : null}
       <div
         className="relative h-2 flex-1 overflow-hidden rounded-full"
         style={{
@@ -154,6 +174,141 @@ function BufferBar({
         className="h-full origin-left rounded-full bg-[#FFD43B]"
         style={{ transform: "scaleX(0)" }}
       />
+    </div>
+  );
+}
+
+/** Bir ses kaynağı: aç/kapa düğmesi, kullanılan aygıt, canlı seviye ve varsa
+ * sorun + çözüm düğmesi. Kullanıcı kayda başlamadan "sesim geliyor mu" görür. */
+function AudioRow({ kind, index }: { kind: "system" | "microphone"; index: number | null }) {
+  const { t } = useTranslation();
+  const settings = useRecorderSettings();
+  const update = useRecorderSettings((s) => s.update);
+  const sources = useRecorderStore((s) => s.sources);
+  const live = useRecorderStore((s) => s.status.recording !== null || s.status.replay !== null);
+  const states = useRecorderStore((s) => (live ? s.status.audio : s.monitorAudio));
+  const isMic = kind === "microphone";
+  const on = isMic ? settings.microphone : settings.systemAudio;
+  const id = isMic ? settings.microphoneId : settings.systemAudioId;
+  const list = isMic ? sources?.microphones : sources?.speakers;
+  const chosen = id ? list?.find((d) => d.id === id) : undefined;
+  const fallback = list?.find((d) => d.isDefault);
+  const chosenMissing = id !== null && list !== undefined && !chosen;
+  const state = states?.find((a) => a.source === kind);
+  const device = state?.device ?? chosen?.name ?? fallback?.name ?? null;
+  const issue = on ? (state?.issue ?? (chosenMissing ? "switched" : null)) : null;
+  const noDevice = on && list !== undefined && list.length === 0;
+  const Icon = isMic ? (on ? Mic : MicOff) : on ? Volume2 : VolumeX;
+  const label = t(`recorder.audioSource.${kind}`);
+  const toggle = () => update(isMic ? { microphone: !on } : { systemAudio: !on });
+  const fixPage = issue === "blocked" ? "privacy" : "sound";
+
+  return (
+    <div
+      className={`rounded-xl border p-2.5 ${
+        issue || noDevice
+          ? "border-[var(--dk-warning)]/50 bg-[var(--dk-warning)]/10"
+          : "border-[var(--dk-border)] bg-[var(--dk-bg)]/40"
+      }`}
+    >
+      <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={toggle}
+          disabled={live}
+          aria-pressed={on}
+          aria-label={
+            on
+              ? t("recorder.audioTurnOff", { source: label })
+              : t("recorder.audioTurnOn", { source: label })
+          }
+          title={
+            on
+              ? t("recorder.audioTurnOff", { source: label })
+              : t("recorder.audioTurnOn", { source: label })
+          }
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 transition disabled:opacity-60 ${
+            on
+              ? "border-[var(--dk-accent)] bg-[var(--dk-accent)]/15 text-[var(--dk-accent-hover)]"
+              : "border-[var(--dk-border-strong)] text-[var(--dk-text-muted)] line-through"
+          }`}
+        >
+          <Icon size={17} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 text-xs">
+            <span className="font-semibold text-[var(--dk-text)]">{label}</span>
+            <span className="truncate text-[var(--dk-text-muted)]" title={device ?? undefined}>
+              {on ? (device ?? "…") : t("recorder.audioOff")}
+            </span>
+          </p>
+          {on && index !== null ? (
+            <div className="mt-1">
+              <LevelMeter icon={null} label={label} index={index} />
+            </div>
+          ) : null}
+        </div>
+      </div>
+      {issue || noDevice ? (
+        <div role="alert" className="mt-2 flex items-start gap-2 text-xs">
+          <TriangleAlert size={14} className="mt-0.5 shrink-0 text-[var(--dk-warning)]" />
+          <p className="min-w-0 flex-1">
+            {noDevice
+              ? t(isMic ? "recorder.audioIssue.noMic" : "recorder.audioIssue.noSpeaker")
+              : t(`recorder.audioIssue.${issue}`, { source: label })}
+          </p>
+          {issue !== "switched" ? (
+            <button
+              type="button"
+              onClick={() => void openSoundSettings(fixPage).catch(() => {})}
+              className="shrink-0 font-semibold text-[var(--dk-accent-hover)] hover:underline"
+            >
+              {fixPage === "privacy" ? t("recorder.audioFixPrivacy") : t("recorder.audioFixSound")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Eski sürümden gelen ve mikrofonu kapalı kullanıcıya bir kez sorulur. */
+function MicHint() {
+  const { t } = useTranslation();
+  const show = useRecorderSettings((s) => !s.micHintSeen && !s.microphone);
+  const update = useRecorderSettings((s) => s.update);
+  if (!show) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--dk-accent)]/40 bg-[var(--dk-accent)]/10 px-3 py-2 text-xs">
+      <MicOff size={15} className="shrink-0 text-[var(--dk-accent-hover)]" />
+      <p className="min-w-0 flex-1">{t("recorder.micHint")}</p>
+      <Button size="sm" onClick={() => update({ microphone: true, micHintSeen: true })}>
+        <Mic size={14} />
+        {t("recorder.micHintOn")}
+      </Button>
+      <button
+        type="button"
+        onClick={() => update({ micHintSeen: true })}
+        className="text-[var(--dk-text-muted)] hover:text-white"
+      >
+        {t("recorder.micHintNo")}
+      </button>
+    </div>
+  );
+}
+
+function AudioSources({
+  systemIndex,
+  micIndex,
+}: {
+  systemIndex: number | null;
+  micIndex: number | null;
+}) {
+  return (
+    <div className="grid gap-2" data-tour="record-audio-live">
+      <MicHint />
+      <AudioRow kind="microphone" index={micIndex} />
+      <AudioRow kind="system" index={systemIndex} />
     </div>
   );
 }
@@ -269,15 +424,13 @@ function DurationClock({ seconds, active }: { seconds: number; active: boolean }
 export function RecordCard() {
   const { t } = useTranslation();
   const recording = useRecorderStore((s) => s.status.recording);
-  const replay = useRecorderStore((s) => s.status.replay);
   const pending = useRecorderStore((s) => s.pending);
   const encoder = useRecorderStore((s) => s.encoder);
   const settings = useRecorderSettings();
   const sourceLabel = useSourceLabel();
   const busy = pending === "record";
   const active = recording !== null;
-  // Seviyeler yalnızca bir oturum açıkken gelir; açık kaynaklar sırasıyla.
-  const live = active || replay !== null;
+  // Seviyeler açık kaynaklar sırasıyla gelir (oturum yokken kayıt öncesi ses testinden).
   const systemIndex = settings.systemAudio ? 0 : null;
   const micIndex = settings.microphone ? (settings.systemAudio ? 1 : 0) : null;
 
@@ -329,24 +482,7 @@ export function RecordCard() {
         </div>
       </div>
 
-      {live && (systemIndex !== null || micIndex !== null) ? (
-        <div className="grid gap-1.5">
-          {systemIndex !== null ? (
-            <LevelMeter
-              icon={<Volume2 size={14} />}
-              label={t("recorder.systemAudio")}
-              index={systemIndex}
-            />
-          ) : null}
-          {micIndex !== null ? (
-            <LevelMeter
-              icon={<Mic size={14} />}
-              label={t("recorder.microphone")}
-              index={micIndex}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      <AudioSources systemIndex={systemIndex} micIndex={micIndex} />
 
       <RecordInfo />
 

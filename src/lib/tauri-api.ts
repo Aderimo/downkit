@@ -28,6 +28,8 @@ import type {
   TranslateLang,
 } from "../types/snip";
 import type {
+  AudioOptions,
+  AudioState,
   CaptureOptions,
   CaptureTarget,
   EncoderInfo,
@@ -784,6 +786,22 @@ export function onHotkeyHook(handler: (action: string) => void): Promise<Unliste
 }
 
 /** Açık ses kaynaklarının seviyeleri (0–1, saniyede 20): sistem sesi, mikrofon sırasıyla. */
+/** Kayıt öncesi ses testini başlatır (`options`) ya da durdurur (null). */
+export function recorderAudioMonitor(options: AudioOptions | null): Promise<void> {
+  return invoke("recorder_audio_monitor", { options });
+}
+
+/** Windows ayarlarında mikrofon iznini ("privacy") ya da ses aygıtlarını ("sound") açar. */
+export function openSoundSettings(page: "privacy" | "sound"): Promise<void> {
+  return invoke("recorder_open_sound_settings", { page });
+}
+
+export function onRecorderMonitor(
+  handler: (event: { levels: number[]; audio: AudioState[] }) => void,
+): Promise<UnlistenFn> {
+  return safeListen<{ levels: number[]; audio: AudioState[] }>("recorder-monitor", handler);
+}
+
 export function onRecorderLevels(handler: (levels: number[]) => void): Promise<UnlistenFn> {
   return safeListen<number[]>("recorder-levels", handler);
 }

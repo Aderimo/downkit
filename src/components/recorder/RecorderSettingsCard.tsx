@@ -12,6 +12,7 @@ import {
   Monitor,
   SlidersHorizontal,
   Volume2,
+  RefreshCw,
 } from "lucide-react";
 import { useRecorderStore } from "../../store/recorderStore";
 import {
@@ -27,7 +28,7 @@ import {
   type RecorderSource,
 } from "../../lib/recorderSettings";
 import { useSettingsStore } from "../../lib/appSettings";
-import { resolveOutputDir } from "../../lib/recorder";
+import { refreshSources, resolveOutputDir } from "../../lib/recorder";
 import {
   monitorLabel,
   monitorsBounds,
@@ -261,13 +262,25 @@ export function RecorderSettingsCard() {
   }
 
   const [picking, setPicking] = useState(false);
+  const defaultSpeaker = sources?.speakers.find((d) => d.isDefault);
+  const defaultMic = sources?.microphones.find((d) => d.isDefault);
   const speakerOptions: SelectOption<string>[] = [
-    { value: "", label: t("recorder.defaultSpeaker") },
+    {
+      value: "",
+      label: defaultSpeaker
+        ? t("recorder.defaultSpeakerNamed", { name: defaultSpeaker.name })
+        : t("recorder.defaultSpeaker"),
+    },
     ...(sources?.speakers ?? []).map((d) => ({ value: d.id, label: d.name })),
   ];
   const microphones = sources?.microphones ?? [];
   const micOptions: SelectOption<string>[] = [
-    { value: "", label: t("recorder.defaultMic") },
+    {
+      value: "",
+      label: defaultMic
+        ? t("recorder.defaultMicNamed", { name: defaultMic.name })
+        : t("recorder.defaultMic"),
+    },
     ...microphones.map((m) => ({ value: m.id, label: m.name })),
   ];
 
@@ -414,6 +427,14 @@ export function RecorderSettingsCard() {
         </Group>
 
         <Group icon={<Volume2 size={16} />} title={t("recorder.audio")} tour="record-audio">
+          <button
+            type="button"
+            onClick={() => void refreshSources()}
+            className="flex items-center gap-1.5 self-start text-xs text-[var(--dk-accent-hover)] hover:underline"
+          >
+            <RefreshCw size={13} />
+            {t("recorder.refreshDevices")}
+          </button>
           <div className="space-y-2 rounded-xl border border-[var(--dk-border)] bg-[var(--dk-bg)]/40 p-3">
             <label className="flex items-center justify-between gap-3 text-sm">
               <span className="flex items-center gap-2">
@@ -479,6 +500,31 @@ export function RecorderSettingsCard() {
                 disabled={!settings.microphone}
                 onChange={(noiseSuppression) => update({ noiseSuppression })}
                 label={t("recorder.noiseSuppression")}
+              />
+            </label>
+            {settings.noiseSuppression && settings.microphone ? (
+              <Select
+                value={settings.noiseLevel}
+                ariaLabel={t("recorder.noiseLevel")}
+                onChange={(noiseLevel) => update({ noiseLevel })}
+                options={[
+                  { value: "light", label: t("recorder.noiseLight") },
+                  { value: "strong", label: t("recorder.noiseStrong") },
+                ]}
+              />
+            ) : null}
+            <label className="flex items-center justify-between gap-3 text-sm">
+              <span className="min-w-0">
+                <span className="block">{t("recorder.micMono")}</span>
+                <span className="block text-[11px] text-[var(--dk-text-muted)]">
+                  {t("recorder.micMonoHint")}
+                </span>
+              </span>
+              <Switch
+                checked={settings.microphoneMono}
+                disabled={!settings.microphone}
+                onChange={(microphoneMono) => update({ microphoneMono })}
+                label={t("recorder.micMono")}
               />
             </label>
             <label className="flex items-center justify-between gap-3 text-sm">

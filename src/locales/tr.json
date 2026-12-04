@@ -1597,7 +1597,8 @@
       "marked": "An işaretlendi",
       "markedDetail": "Düzenleyicide zaman çizelgesinde görünür",
       "markerNeedsActive": "İşaret için önce kayıt ya da anlık tekrar açık olmalı",
-      "gameDetected": "{{name}} açıldı: anlık tekrar başladı"
+      "gameDetected": "{{name}} açıldı: anlık tekrar başladı",
+      "audioIssue": "Ses sorunu"
     },
     "hotkeyReady": "Çalışıyor",
     "hotkeyDetected": "Algılandı",
@@ -1690,7 +1691,37 @@
     "replayOnGame": "Oyun açılınca başlat",
     "replayOnGameHint": "Tam ekran bir oyun öne gelince anlık tekrar kendiliğinden açılır, oyun kapanınca kapanır. Tarayıcı ve video oynatıcılar sayılmaz.",
     "micSeparate": "Mikrofonu ayrı ses izine de kaydet",
-    "micSeparateHint": "Dosyada 2 ses izi olur: 1. iz her şey (her oynatıcıda böyle duyulur), 2. iz yalnızca mikrofon. Sesini sonradan ayrı düzenlemek istersen aç."
+    "micSeparateHint": "Dosyada 2 ses izi olur: 1. iz her şey (her oynatıcıda böyle duyulur), 2. iz yalnızca mikrofon. Sesini sonradan ayrı düzenlemek istersen aç.",
+    "audioSource": {
+      "system": "Bilgisayarın sesi",
+      "microphone": "Mikrofon"
+    },
+    "audioTurnOn": "{{source}}: aç",
+    "audioTurnOff": "{{source}}: kapat",
+    "audioOff": "kapalı — kayda girmez",
+    "audioIssue": {
+      "blocked": "Windows mikrofon erişimini kapatmış; sesin kayda girmez. Ayarlardan \"Masaüstü uygulamalarının mikrofona erişmesine izin ver\"i aç.",
+      "inUse": "{{source}} başka bir program tarafından tutuluyor. O programı kapat ya da Windows ses ayarlarında \"özel denetim\"i kapat.",
+      "missing": "{{source}} aygıtı bulunamadı. Takılı olduğundan emin ol.",
+      "silent": "Mikrofondan hiç ses gelmiyor. Susturulmuş olabilir ya da yanlış mikrofon seçili.",
+      "unsupported": "{{source}} aygıtının ses biçimi desteklenmiyor. Windows ses ayarlarında biçimi 48000 Hz yap.",
+      "switched": "Seçtiğin aygıt bağlı değil; Windows'un varsayılanı kullanılıyor.",
+      "noMic": "Bu bilgisayarda bağlı mikrofon yok.",
+      "noSpeaker": "Bu bilgisayarda ses çıkış aygıtı yok."
+    },
+    "audioFixPrivacy": "İzni aç",
+    "audioFixSound": "Ses ayarları",
+    "micHint": "Mikrofon kapalı: kayıtta sesin olmaz.",
+    "micHintOn": "Mikrofonu aç",
+    "micHintNo": "Kapalı kalsın",
+    "defaultMicNamed": "Windows varsayılanı ({{name}})",
+    "defaultSpeakerNamed": "Windows varsayılanı ({{name}})",
+    "refreshDevices": "Aygıtları yenile",
+    "noiseLevel": "Gürültü engelleme gücü",
+    "noiseLight": "Hafif (konuşma hiç kesilmez)",
+    "noiseStrong": "Güçlü (konuşmadığında mikrofonu kısar)",
+    "micMono": "Mikrofonu tek kanal yap",
+    "micMonoHint": "Ses tek kulakta kalıyorsa aç (ses kartı mikrofonları)."
   },
   "themes": {
     "midnight": {

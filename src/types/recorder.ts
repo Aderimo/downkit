@@ -98,12 +98,29 @@ export interface CaptureOptions {
   microphoneId: string | null;
   microphoneVolume: number;
   noiseSuppression: boolean;
+  noiseLevel?: "light" | "strong";
+  microphoneMono?: boolean;
   microphoneSeparate?: boolean;
+}
+
+/** Rust `recorder::AudioOptions`: kayıt öncesi ses testi yalnızca bunları alır. */
+export type AudioOptions = Omit<CaptureOptions, "target" | "video">;
+
+/** Rust `audio::AudioIssue`. */
+export type AudioIssue = "blocked" | "inUse" | "missing" | "silent" | "unsupported" | "switched";
+
+/** Bir ses kaynağının durumu: kullanılan aygıt ve varsa sorun. */
+export interface AudioState {
+  source: "system" | "microphone";
+  device: string | null;
+  issue: AudioIssue | null;
 }
 
 export interface RecorderStatus {
   recording: { seconds: number; bytes: number; path: string; hasAudio: boolean } | null;
   replay: { bufferedSeconds: number; seconds: number; encoder: string } | null;
+  /** Açık oturumun ses kaynakları (yoksa boş). */
+  audio?: AudioState[];
 }
 
 export interface SavedRecording {

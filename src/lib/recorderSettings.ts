@@ -39,7 +39,13 @@ export const RECORD_QUALITIES: RecordQuality[] = ["high", "balanced", "small"];
 export const RECORD_SPEEDS: RecordSpeed[] = ["performance", "balanced", "quality"];
 export const RECORD_ENCODERS: RecorderEncoder[] = ["nvenc", "amf", "qsv", "x264"];
 
+/** Ayar biçiminin sürümü: eski kayıtlar okunurken göç için. */
+export const RECORDER_SETTINGS_VERSION = 2;
+
+export type NoiseLevel = "light" | "strong";
+
 export interface RecorderSettings {
+  version: number;
   /** Boşsa Videolar\DownKit\Kayıtlar. */
   outputDir: string | null;
   source: RecorderSource;
@@ -64,6 +70,13 @@ export interface RecorderSettings {
   microphoneVolume: number;
   /** Mikrofonda gürültü engelleme (fan, klavye, uğultu). */
   noiseSuppression: boolean;
+  /** Hafif: yalnızca gürültü azaltılır, konuşma hiç kesilmez. Güçlü: konuşma
+   * yokken mikrofon iyice kısılır (kısık mikrofonda konuşmayı da kısabilir). */
+  noiseLevel: NoiseLevel;
+  /** İki kanallı mikrofonu tek kanala indir (ses kartı girişleri). */
+  microphoneMono: boolean;
+  /** Eski sürümden gelen, mikrofonu kapalı kullanıcıya "açılsın mı?" ipucu bir kez gösterildi. */
+  micHintSeen: boolean;
   /** Mikrofon dosyada ayrı ses izine de yazılsın (1. iz her şey, 2. iz yalnızca mikrofon). */
   microphoneSeparate: boolean;
   /** Kayıtlar oyuna / uygulamaya göre alt klasörlere (NVIDIA'daki gibi). */
@@ -92,6 +105,7 @@ export const DEFAULT_HOTKEYS: Record<RecorderHotkey, string | null> = {
 };
 
 export const DEFAULT_RECORDER_SETTINGS: RecorderSettings = {
+  version: RECORDER_SETTINGS_VERSION,
   outputDir: null,
   source: { kind: "monitor", number: 0 },
   fps: 60,
@@ -104,11 +118,16 @@ export const DEFAULT_RECORDER_SETTINGS: RecorderSettings = {
   systemAudio: true,
   systemAudioId: null,
   systemVolume: 1,
-  microphone: false,
+  // Yeni kurulumda mikrofon açık (Windows'un varsayılan mikrofonu): "sesim
+  // kayda girmedi" şikâyetlerinin çoğu kapalı mikrofondu.
+  microphone: true,
   microphoneId: null,
   microphoneVolume: 1,
   // Gürültü engelleme her ses paketinde işlemci harcar: isteyen açar.
   noiseSuppression: false,
+  noiseLevel: "light",
+  microphoneMono: false,
+  micHintSeen: false,
   microphoneSeparate: false,
   byApp: true,
   libraryNewestLast: true,
@@ -149,9 +168,24 @@ export function normalizeRecorderSettings(raw: unknown): RecorderSettings {
     string,
     unknown
   >;
-  const hotkey = (key: RecorderHotkey) =>
-    hk[key] === null ? null : typeof hk[key] === "string" ? (hk[key] as string) : d.hotkeys[key];
+  // Kayıtlı kısayollar; eksik olana varsayılan verilirken başka bir eylemin
+  // kayıtlı kısayoluyla çakışıyorsa boş bırakılır (bir basışta iki eylem olmasın).
+  const stored = new Set(
+    Object.values(hk)
+      .filter((v): v is string => typeof v === "string")
+      .map((v) => v.toLowerCase()),
+  );
+  const hotkey = (key: RecorderHotkey) => {
+    if (hk[key] === null) return null;
+    if (typeof hk[key] === "string") return hk[key] as string;
+    const fallback = d.hotkeys[key];
+    return fallback && stored.has(fallback.toLowerCase()) ? null : fallback;
+  };
+  // Sürümsüz ve boş olmayan kayıt eski sürümden gelir: o zaman mikrofon
+  // varsayılanı kapalıydı, kullanıcının o hâli korunur.
+  const legacy = typeof r.version !== "number" && Object.keys(r).length > 0;
   return {
+    version: RECORDER_SETTINGS_VERSION,
     outputDir: typeof r.outputDir === "string" && r.outputDir ? r.outputDir : null,
     source: source(r.source),
     fps: RECORD_FPS.includes(r.fps as 30) ? (r.fps as number) : d.fps,
@@ -173,10 +207,14 @@ export function normalizeRecorderSettings(raw: unknown): RecorderSettings {
     systemAudio: bool(r.systemAudio, d.systemAudio),
     systemAudioId: typeof r.systemAudioId === "string" && r.systemAudioId ? r.systemAudioId : null,
     systemVolume: volume(r.systemVolume, d.systemVolume),
-    microphone: bool(r.microphone, d.microphone),
+    microphone: bool(r.microphone, legacy ? false : d.microphone),
     microphoneId: typeof r.microphoneId === "string" && r.microphoneId ? r.microphoneId : null,
     microphoneVolume: volume(r.microphoneVolume, d.microphoneVolume),
     noiseSuppression: bool(r.noiseSuppression, d.noiseSuppression),
+    noiseLevel: r.noiseLevel === "strong" ? "strong" : "light",
+    microphoneMono: bool(r.microphoneMono, d.microphoneMono),
+    // Yeni kurulumda mikrofon zaten açık: ipucu gerekmez.
+    micHintSeen: bool(r.micHintSeen, !legacy),
     microphoneSeparate: bool(r.microphoneSeparate, d.microphoneSeparate),
     byApp: bool(r.byApp, d.byApp),
     libraryNewestLast: bool(r.libraryNewestLast, d.libraryNewestLast),

@@ -136,6 +136,8 @@ pub fn run() {
             recorder::replay_stop,
             recorder::replay_save,
             recorder::recorder_status,
+            recorder::monitor::recorder_audio_monitor,
+            recorder::monitor::recorder_open_sound_settings,
             recorder::recordings_list,
             recorder::recording_thumbnail,
             recorder::recording_delete,

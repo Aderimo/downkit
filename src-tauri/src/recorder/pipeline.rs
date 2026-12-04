@@ -8,20 +8,25 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use serde::Serialize;
 use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::net::windows::named_pipe::ServerOptions;
 use tokio::process::{ChildStdin, Command};
 use tokio::sync::{oneshot, watch};
 use uuid::Uuid;
 
-use super::audio::{self, now_ticks, Capture, Endpoint};
+use super::audio::{self, now_ticks, AudioIssue, Capture, CaptureSettings, Denoise, Endpoint};
 use super::mixer::{self, ticks_to_frames, Mixer, Ticks};
 use super::sources::redraw_window;
 use crate::jobs;
 
 /// Paketlerin yakalanıp karıştırıcıya ulaşması için beklenen süre (100 ns).
 /// Bu kadar geriden yazılır ki geç gelen paket sessizliğe dönüşmesin.
-const MARGIN: Ticks = 800_000;
+/// 200 ms: USB, Bluetooth ve sanal mikrofonlar paketleri 100 ms'yi aşan
+/// gecikmeyle verebiliyor; 80 ms'lik eski pay bu paketleri attırıp mikrofonu
+/// sessiz bırakıyordu. Bu pay yalnızca yazma zamanını geciktirir, ses ile
+/// görüntünün hizasını değiştirmez.
+const MARGIN: Ticks = 2_000_000;
 /// Sesin görüntüye göre öne alınması (100 ns). Ölçüm (her saniye beyaz yanıp
 /// bip çalan pencere, 6 olay): ekran yakalamada ses 14–24 ms, pencere
 /// yakalamada 39–55 ms sonra (tarayıcının ~48 ms ses gecikmesi dahil). İkisi
@@ -32,8 +37,8 @@ pub const AUDIO_LEAD: Ticks = 0;
 pub struct AudioPlan {
     /// Sistem sesi: çıkış aygıtı (yoksa varsayılan) ve kazancı (1 = olduğu gibi).
     pub system: Option<(Option<String>, f32)>,
-    /// Mikrofon: aygıt (yoksa varsayılan), kazanç ve gürültü engelleme.
-    pub microphone: Option<(Option<String>, f32, bool)>,
+    /// Mikrofon: aygıt (yoksa varsayılan) ve yakalama ayarları.
+    pub microphone: Option<(Option<String>, CaptureSettings)>,
     /// Mikrofon ayrıca kendi ses izine de yazılsın.
     pub separate_mic: bool,
 }
@@ -42,6 +47,76 @@ impl AudioPlan {
     fn is_empty(&self) -> bool {
         self.system.is_none() && self.microphone.is_none()
     }
+
+    /// Yakalamaları başlatır (sistem sesi, mikrofon sırasıyla). `mixer` yoksa
+    /// yalnızca seviye ölçülür (kayıt öncesi mikrofon testi).
+    pub fn start_captures(
+        &self,
+        mixer: Option<&Arc<Mutex<Mixer>>>,
+        origin: Ticks,
+    ) -> Vec<(AudioSource, Capture)> {
+        let mut captures = Vec::new();
+        let add = |m: &Arc<Mutex<Mixer>>, gain: f32| {
+            m.lock().unwrap_or_else(|e| e.into_inner()).add_track(gain)
+        };
+        if let Some((device, gain)) = self.system.clone() {
+            let sink = mixer.map(|m| (m.clone(), add(m, gain)));
+            let settings = CaptureSettings {
+                gain,
+                denoise: Denoise::Off,
+                mono: false,
+            };
+            captures.push((
+                AudioSource::System,
+                audio::start(Endpoint::System(device), sink, origin, settings),
+            ));
+        }
+        if let Some((device, settings)) = self.microphone.clone() {
+            let sink = mixer.map(|m| {
+                let track = add(m, settings.gain);
+                if self.separate_mic {
+                    m.lock().unwrap_or_else(|e| e.into_inner()).isolate(track);
+                }
+                (m.clone(), track)
+            });
+            captures.push((
+                AudioSource::Microphone,
+                audio::start(Endpoint::Microphone(device), sink, origin, settings),
+            ));
+        }
+        captures
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AudioSource {
+    System,
+    Microphone,
+}
+
+/// Bir ses kaynağının durumu: kullanılan aygıt ve varsa sorun.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioState {
+    pub source: AudioSource,
+    pub device: Option<String>,
+    pub issue: Option<AudioIssue>,
+}
+
+pub fn audio_states(captures: &[(AudioSource, Capture)]) -> Vec<AudioState> {
+    captures
+        .iter()
+        .map(|(source, c)| AudioState {
+            source: *source,
+            device: c.device_name(),
+            issue: c.issue(),
+        })
+        .collect()
+}
+
+pub fn take_peaks(captures: &[(AudioSource, Capture)]) -> Vec<f32> {
+    captures.iter().map(|(_, c)| c.take_peak()).collect()
 }
 
 #[derive(Debug, Clone, Default)]
@@ -57,8 +132,7 @@ pub struct Pipeline {
     kill: Option<oneshot::Sender<()>>,
     audio_stop: Arc<AtomicBool>,
     writer: Option<tokio::task::JoinHandle<()>>,
-    captures: Vec<Capture>,
-    mixer: Option<Arc<Mutex<Mixer>>>,
+    captures: Vec<(AudioSource, Capture)>,
     pub progress: Arc<Mutex<Progress>>,
     stderr: Arc<Mutex<String>>,
 }
@@ -74,36 +148,8 @@ impl Pipeline {
         nudge: Option<u64>,
     ) -> Result<Pipeline, String> {
         let origin = now_ticks();
-        let mut captures = Vec::new();
-        let mixer = if audio_plan.is_empty() {
-            None
-        } else {
-            let mixer = Arc::new(Mutex::new(Mixer::default()));
-            if let Some((device, gain)) = audio_plan.system.clone() {
-                let track = mixer.lock().unwrap().add_track(gain);
-                captures.push(audio::start(
-                    Endpoint::System(device),
-                    mixer.clone(),
-                    track,
-                    origin,
-                    false,
-                ));
-            }
-            if let Some((device, gain, denoise)) = audio_plan.microphone.clone() {
-                let track = mixer.lock().unwrap().add_track(gain);
-                if audio_plan.separate_mic {
-                    mixer.lock().unwrap().isolate(track);
-                }
-                captures.push(audio::start(
-                    Endpoint::Microphone(device),
-                    mixer.clone(),
-                    track,
-                    origin,
-                    denoise,
-                ));
-            }
-            Some(mixer)
-        };
+        let mixer = (!audio_plan.is_empty()).then(|| Arc::new(Mutex::new(Mixer::default())));
+        let captures = audio_plan.start_captures(mixer.as_ref(), origin);
 
         let pipe_name = format!(r"\\.\pipe\downkit-rec-{}", Uuid::new_v4().simple());
         let server = match &mixer {
@@ -226,7 +272,6 @@ impl Pipeline {
             audio_stop,
             writer,
             captures,
-            mixer,
             progress,
             stderr,
         })
@@ -242,11 +287,14 @@ impl Pipeline {
     }
 
     /// Kaynakların son seviyeleri (0–1): sistem sesi, mikrofon sırasıyla.
+    /// Gürültü kapısından önce ölçülür: kapı kısarken de gösterge konuşmayı gösterir.
     pub fn take_levels(&self) -> Vec<f32> {
-        self.mixer
-            .as_ref()
-            .map(|m| m.lock().unwrap().take_peaks())
-            .unwrap_or_default()
+        take_peaks(&self.captures)
+    }
+
+    /// Ses kaynaklarının durumu (kullanılan aygıt, sorun).
+    pub fn audio_states(&self) -> Vec<AudioState> {
+        audio_states(&self.captures)
     }
 
     /// Düzgün durdurur: FFmpeg dosyayı kapatır. Başarılıysa Ok.
@@ -323,7 +371,10 @@ async fn write_audio(
         }
         let until = ticks_to_frames(now_ticks() - origin - MARGIN);
         let bytes = {
-            let pcm = mixer.lock().unwrap().render(until);
+            let pcm = mixer
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .render(until);
             mixer::to_bytes(&pcm)
         };
         if bytes.is_empty() {
