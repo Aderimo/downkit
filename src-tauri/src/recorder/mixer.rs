@@ -64,6 +64,8 @@ fn frames_to_ticks(frames: i64) -> Ticks {
 #[derive(Debug, Default)]
 struct Track {
     gain: f32,
+    /// Susturulmuş kaynak sessizlik olarak yazılır.
+    muted: bool,
     /// `samples`'ın ilk karesinin çıkış akışındaki dizini.
     start: i64,
     samples: VecDeque<f32>,
@@ -120,8 +122,9 @@ impl Track {
         }
         let take = (wanted - offset).min(self.frames());
         let begin = offset as usize * CHANNELS;
+        let gain = if self.muted { 0.0 } else { self.gain };
         for (i, sample) in self.samples.drain(..take as usize * CHANNELS).enumerate() {
-            let value = sample * self.gain;
+            let value = sample * gain;
             self.peak = self.peak.max(value.abs());
             out[begin + i] += value;
         }
@@ -158,6 +161,12 @@ impl Mixer {
             ..Track::default()
         });
         self.tracks.len() - 1
+    }
+
+    pub fn set_muted(&mut self, track: usize, muted: bool) {
+        if let Some(t) = self.tracks.get_mut(track) {
+            t.muted = muted;
+        }
     }
 
     /// `track` karışıma girmeye devam eder, ayrıca 3-4. kanallara tek başına yazılır.
@@ -661,6 +670,17 @@ mod tests {
     fn saat_birimleri_karelere_cevrilir() {
         assert_eq!(ticks_to_frames(TICKS_PER_SEC), 48_000);
         assert_eq!(frames_to_ticks(24_000), TICKS_PER_SEC / 2);
+    }
+
+    #[test]
+    fn susturulan_kaynak_sessiz_yazilir() {
+        let mut mixer = Mixer::default();
+        let system = mixer.add_track(1.0);
+        let mic = mixer.add_track(1.0);
+        mixer.set_muted(mic, true);
+        mixer.push(system, 0, &stereo(4, 0.25));
+        mixer.push(mic, 0, &stereo(4, 0.5));
+        assert!(mixer.render(4).iter().all(|&s| s == 0.25));
     }
 
     #[test]

@@ -1612,7 +1612,12 @@
       "markerNeedsActive": "Start recording or instant replay to mark a moment",
       "gameDetected": "{{name}} opened: instant replay started",
       "audioIssue": "Audio problem",
-      "starting": "Starting recording…"
+      "starting": "Starting recording…",
+      "paused": "Recording paused",
+      "resumed": "Recording resumed",
+      "micMuted": "Microphone muted",
+      "micOn": "Microphone on",
+      "notRecording": "Not recording"
     },
     "hotkeyReady": "Working",
     "hotkeyDetected": "Detected",
@@ -1744,7 +1749,19 @@
     "screenMissing": "The chosen screen isn't connected anymore. Pick another screen in the recording settings.",
     "lowDisk": "The disk is running out of space. If it fills up, recording stops and is saved automatically.",
     "cpuHint": "This computer records with the processor. If the game or recording stutters, use lighter settings.",
-    "cpuHintApply": "Use 30 fps · 1080p"
+    "cpuHintApply": "Use 30 fps · 1080p",
+    "pause": "Pause",
+    "resume": "Resume",
+    "pausedNow": "Paused",
+    "micMute": "Mute",
+    "micUnmute": "Unmute microphone",
+    "micMutedShort": "Muted",
+    "hotkeyPause": "Pause / resume recording",
+    "hotkeyToggleMic": "Mute / unmute microphone",
+    "hotkeyPushToTalk": "Push to talk (mic on while held)",
+    "maxMinutes": "Stop recording after",
+    "maxMinutesOff": "No limit",
+    "maxReached": "Recording stopped because it reached {{minutes}} minutes."
   },
   "themes": {
     "midnight": {

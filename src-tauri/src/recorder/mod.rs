@@ -84,14 +84,25 @@ struct Recorder {
     dda_ok: HashMap<u64, bool>,
     ticker: bool,
     meta: library::MetaCache,
+    /// Mikrofon susturuldu (kısayol / bas-konuş).
+    mic_muted: bool,
 }
 
 struct Recording {
-    pipeline: Pipeline,
+    /// Çalışan süreç; duraklatılmışsa yok.
+    pipeline: Option<Pipeline>,
+    /// Şu anki (ya da en son) parçanın MKV'si.
     mkv: PathBuf,
     mp4: PathBuf,
     has_audio: bool,
     started_at: std::time::Instant,
+    /// Duraklatmayla kapanmış parçalar (sırayla); durdurunca birleştirilir.
+    parts: Vec<PathBuf>,
+    /// Kapanmış parçaların toplam süresi.
+    done_seconds: f64,
+    /// Devam ederken aynı ayarlarla yeni parça başlatmak için.
+    options: CaptureOptions,
+    encoder: Encoder,
 }
 
 struct Replay {
@@ -246,6 +257,10 @@ struct RecordingStatus {
     stalled: bool,
     /// Kayıt diskinde yer azaldı.
     low_disk: bool,
+    /// Duraklatıldı.
+    paused: bool,
+    /// Mikrofon susturuldu.
+    mic_muted: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -660,29 +675,9 @@ pub async fn recorder_start(
     let plan = options.audio_plan();
     let has_audio = plan.system.is_some() || plan.microphone.is_some();
 
-    let mkv_text = mkv.to_string_lossy().into_owned();
-    let start = |options: &CaptureOptions, encoder: Encoder| {
-        let (options, plan, mkv_text, ffmpeg_exe) =
-            (options.clone(), plan.clone(), &mkv_text, &ffmpeg_exe);
-        async move {
-            let pipeline = Pipeline::start(
-                ffmpeg_exe,
-                |pipe| {
-                    let audio = pipe.map(|pipe| args::AudioIn {
-                        pipe,
-                        mic_track: plan.separate_mic,
-                    });
-                    args::recording_args(&options.target, &options.video, encoder, audio, mkv_text)
-                },
-                plan.clone(),
-                nudge_target(&options.target),
-            )
-            .await
-            .map_err(|e| err("Kayıt başlatılamadı.", e))?;
-            fail_fast(pipeline).await.map(|p| (p, encoder))
-        }
-    };
-    let mut started = start(&options, encoder).await;
+    let mut started = start_recording_pipeline(&ffmpeg_exe, &options, encoder, &mkv)
+        .await
+        .map(|p| (p, encoder));
     if started.is_err() {
         // Hatırlanan kodlayıcı bayatlamış olabilir: bir kez yeniden denenir.
         let _ = tokio::fs::remove_file(&mkv).await;
@@ -691,7 +686,9 @@ pub async fn recorder_start(
         // denemek başlangıcı saniyelerce uzatıyordu).
         if let Ok(fresh) = prepare_video(&app, &ffmpeg_exe, &mut options, Some(encoder)).await {
             if fresh != encoder {
-                started = start(&options, fresh).await;
+                started = start_recording_pipeline(&ffmpeg_exe, &options, fresh, &mkv)
+                    .await
+                    .map(|p| (p, fresh));
             }
         }
     }
@@ -706,15 +703,135 @@ pub async fn recorder_start(
     );
 
     let mut s = state(&app).lock().await;
+    if s.mic_muted {
+        pipeline.set_mic_muted(true);
+    }
     s.recording = Some(Recording {
-        pipeline,
+        pipeline: Some(pipeline),
         mkv,
         mp4,
         has_audio,
         started_at: std::time::Instant::now(),
+        parts: Vec::new(),
+        done_seconds: 0.0,
+        options,
+        encoder,
     });
     start_ticker(&app, &mut s);
     Ok(EncoderInfo::of(encoder))
+}
+
+/// Kaydın bir parçasını başlatır (ilk parça ya da duraklatmadan sonra devam).
+async fn start_recording_pipeline(
+    ffmpeg_exe: &Path,
+    options: &CaptureOptions,
+    encoder: Encoder,
+    mkv: &Path,
+) -> Result<Pipeline, AppError> {
+    let plan = options.audio_plan();
+    let mkv_text = mkv.to_string_lossy().into_owned();
+    let pipeline = Pipeline::start(
+        ffmpeg_exe,
+        |pipe| {
+            let audio = pipe.map(|pipe| args::AudioIn {
+                pipe,
+                mic_track: plan.separate_mic,
+            });
+            args::recording_args(&options.target, &options.video, encoder, audio, &mkv_text)
+        },
+        plan.clone(),
+        nudge_target(&options.target),
+    )
+    .await
+    .map_err(|e| err("Kayıt başlatılamadı.", e))?;
+    fail_fast(pipeline).await
+}
+
+/// Kaydı duraklatır: o anki parça düzgün kapatılır (FFmpeg durdurulur, ekran
+/// ve ses yakalama da durur). Devam edince yeni parça başlar.
+#[tauri::command]
+pub async fn recorder_pause(app: AppHandle) -> Result<(), AppError> {
+    let mut s = state(&app).lock().await;
+    let recording = s
+        .recording
+        .as_mut()
+        .ok_or_else(|| err("Kayıt yapılmıyor.", None::<String>))?;
+    let Some(pipeline) = recording.pipeline.take() else {
+        return Ok(());
+    };
+    let seconds = pipeline
+        .progress
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .seconds;
+    let _ = pipeline.stop().await;
+    if tokio::fs::metadata(&recording.mkv)
+        .await
+        .is_ok_and(|m| m.len() > 0)
+    {
+        recording.parts.push(recording.mkv.clone());
+        recording.done_seconds += seconds;
+    }
+    Ok(())
+}
+
+/// Duraklatılmış kayda devam eder (aynı ayarlarla yeni parça).
+#[tauri::command]
+pub async fn recorder_resume(app: AppHandle) -> Result<(), AppError> {
+    let ffmpeg_dir = ffmpeg::binary::ensure_ffmpeg(&app).await?;
+    let mut s = state(&app).lock().await;
+    let muted = s.mic_muted;
+    let recording = s
+        .recording
+        .as_mut()
+        .ok_or_else(|| err("Kayıt yapılmıyor.", None::<String>))?;
+    if recording.pipeline.is_some() {
+        return Ok(());
+    }
+    let dir = recording
+        .mp4
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_default();
+    let stem = recording
+        .mp4
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mkv = jobs::unique_output_path(
+        &dir,
+        &format!("{stem} ~{}", recording.parts.len() + 1),
+        "mkv",
+    );
+    let pipeline = start_recording_pipeline(
+        &ffmpeg_dir.join("ffmpeg.exe"),
+        &recording.options,
+        recording.encoder,
+        &mkv,
+    )
+    .await?;
+    if muted {
+        pipeline.set_mic_muted(true);
+    }
+    recording.mkv = mkv;
+    recording.pipeline = Some(pipeline);
+    recording.started_at = std::time::Instant::now();
+    Ok(())
+}
+
+/// Mikrofonu kayıt sürerken susturur ya da açar (kısayol / bas-konuş). Ayar
+/// kayıt ve anlık tekrar için birlikte geçerlidir, yeni parçalara da uygulanır.
+#[tauri::command]
+pub async fn recorder_set_mic_muted(app: AppHandle, muted: bool) -> Result<(), AppError> {
+    let mut s = state(&app).lock().await;
+    s.mic_muted = muted;
+    if let Some(p) = s.recording.as_ref().and_then(|r| r.pipeline.as_ref()) {
+        p.set_mic_muted(muted);
+    }
+    if let Some(r) = s.replay.as_ref() {
+        r.pipeline.set_mic_muted(muted);
+    }
+    Ok(())
 }
 
 /// Diskteki boş yer (bayt); öğrenilemezse None.
@@ -797,13 +914,20 @@ pub async fn recorder_stop(app: AppHandle) -> Result<SavedRecording, AppError> {
 /// FFmpeg dosyası sorunluysa (virüs programı karantinaya aldı) durdurma
 /// yapılmadan dönülüyor ve kayıt sonlandırılmadan öldürülüyordu.
 async fn stop_and_save(app: &AppHandle, recording: Recording) -> Result<SavedRecording, AppError> {
-    let stopped = recording.pipeline.stop().await;
-    let written = tokio::fs::metadata(&recording.mkv)
-        .await
-        .map(|m| m.len() > 0)
-        .unwrap_or(false);
-    if !written {
-        let _ = tokio::fs::remove_file(&recording.mkv).await;
+    let mut recording = recording;
+    let mut stopped = Ok(());
+    if let Some(pipeline) = recording.pipeline.take() {
+        stopped = pipeline.stop().await;
+        if tokio::fs::metadata(&recording.mkv)
+            .await
+            .is_ok_and(|m| m.len() > 0)
+        {
+            recording.parts.push(recording.mkv.clone());
+        } else {
+            let _ = tokio::fs::remove_file(&recording.mkv).await;
+        }
+    }
+    if recording.parts.is_empty() {
         return Err(err(
             "Kayıt kaydedilemedi.",
             stopped.err().filter(|t| !t.is_empty()),
@@ -813,11 +937,12 @@ async fn stop_and_save(app: &AppHandle, recording: Recording) -> Result<SavedRec
         Ok(dir) => dir,
         Err(_) => {
             // Aktarılamasa da MKV oynatılabilir ve sonra Kayıtlarım'dan onarılabilir.
+            let first = recording.parts[0].clone();
             let result = SavedRecording {
-                path: recording.mkv.to_string_lossy().into_owned(),
+                path: first.to_string_lossy().into_owned(),
                 kind: "recording",
                 seconds: 0.0,
-                bytes: tokio::fs::metadata(&recording.mkv)
+                bytes: tokio::fs::metadata(&first)
                     .await
                     .map(|m| m.len())
                     .unwrap_or(0),
@@ -826,15 +951,49 @@ async fn stop_and_save(app: &AppHandle, recording: Recording) -> Result<SavedRec
             return Ok(result);
         }
     };
-    let path = finalize(
-        &ffmpeg_dir.join("ffmpeg.exe"),
-        &recording.mkv,
-        &recording.mp4,
-    )
-    .await;
+    let ffmpeg_exe = ffmpeg_dir.join("ffmpeg.exe");
+    let path = if recording.parts.len() == 1 {
+        finalize(&ffmpeg_exe, &recording.parts[0], &recording.mp4).await
+    } else {
+        join_parts(app, &ffmpeg_exe, &recording.parts, &recording.mp4).await
+    };
     let result = saved(&ffmpeg_dir, &path, "recording").await;
     let _ = app.emit("recorder-saved", result.clone());
     Ok(result)
+}
+
+/// Duraklatmayla bölünmüş parçaları tek MP4'te birleştirir (yeniden kodlamadan).
+/// Başarılıysa parçalar silinir; olmazsa parçalar MKV olarak kalır.
+async fn join_parts(app: &AppHandle, ffmpeg_exe: &Path, parts: &[PathBuf], mp4: &Path) -> PathBuf {
+    let list = match paths::cache_dir(app, "recording-join") {
+        Ok(dir) => dir.join(format!("{}.txt", Uuid::new_v4().simple())),
+        Err(_) => return parts[0].clone(),
+    };
+    let text: String = parts
+        .iter()
+        .map(|p| format!("file '{}'\n", p.to_string_lossy().replace('\'', "'\\''")))
+        .collect();
+    if tokio::fs::write(&list, text).await.is_err() {
+        return parts[0].clone();
+    }
+    let result = pipeline::run_ffmpeg(
+        ffmpeg_exe,
+        args::concat_args(&list.to_string_lossy(), &mp4.to_string_lossy()),
+    )
+    .await;
+    let _ = tokio::fs::remove_file(&list).await;
+    match result {
+        Ok(()) => {
+            for part in parts {
+                let _ = tokio::fs::remove_file(part).await;
+            }
+            mp4.to_path_buf()
+        }
+        Err(_) => {
+            let _ = tokio::fs::remove_file(mp4).await;
+            parts[0].clone()
+        }
+    }
 }
 
 async fn start_replay_pipeline(
@@ -914,6 +1073,9 @@ pub async fn replay_start(
     };
     let cross_gpu = options.video.download_frames;
     let mut s = state(&app).lock().await;
+    if s.mic_muted {
+        pipeline.set_mic_muted(true);
+    }
     s.replay = Some(Replay {
         pipeline,
         dir,
@@ -1056,17 +1218,19 @@ async fn snapshot(s: &Recorder) -> Status {
     let recording = s.recording.as_ref().map(|r| {
         let p = r
             .pipeline
-            .progress
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
+            .as_ref()
+            .map(|p| p.progress.lock().unwrap_or_else(|e| e.into_inner()).clone())
+            .unwrap_or_default();
+        let paused = r.pipeline.is_none();
         RecordingStatus {
-            seconds: p.seconds,
+            seconds: r.done_seconds + p.seconds,
             bytes: p.bytes,
             path: r.mp4.to_string_lossy().into_owned(),
             has_audio: r.has_audio,
-            stalled: p.seconds <= 0.0 && r.started_at.elapsed() > Duration::from_secs(3),
+            stalled: !paused && p.seconds <= 0.0 && r.started_at.elapsed() > Duration::from_secs(3),
             low_disk: free_bytes(&r.mkv).is_some_and(|f| f < LOW_FREE),
+            paused,
+            mic_muted: s.mic_muted,
         }
     });
     let replay = match &s.replay {
@@ -1090,7 +1254,7 @@ async fn snapshot(s: &Recorder) -> Status {
     let audio = s
         .recording
         .as_ref()
-        .map(|r| &r.pipeline)
+        .and_then(|r| r.pipeline.as_ref())
         .or(s.replay.as_ref().map(|r| &r.pipeline))
         .map(Pipeline::audio_states)
         .unwrap_or_default();
@@ -1106,7 +1270,7 @@ async fn snapshot(s: &Recorder) -> Status {
 fn take_levels(s: &Recorder) -> Vec<f32> {
     s.recording
         .as_ref()
-        .map(|r| &r.pipeline)
+        .and_then(|r| r.pipeline.as_ref())
         .or(s.replay.as_ref().map(|r| &r.pipeline))
         .map(Pipeline::take_levels)
         .unwrap_or_default()
@@ -1172,7 +1336,8 @@ fn start_ticker(app: &AppHandle, s: &mut Recorder) {
                 crashed_recording = if s
                     .recording
                     .as_ref()
-                    .is_some_and(|r| r.pipeline.exit_status().is_some())
+                    .and_then(|r| r.pipeline.as_ref())
+                    .is_some_and(|p| p.exit_status().is_some())
                 {
                     s.recording.take()
                 } else {
@@ -1232,8 +1397,11 @@ async fn stop_for_full_disk(app: &AppHandle, recording: Recording) {
 /// Kayıt süreci kendiliğinden bitti (ör. ekran çözünürlüğü değişti): o ana kadar
 /// yazılan kısım MP4'e aktarılıp kaydedilir.
 async fn recover_recording(app: &AppHandle, recording: Recording) {
-    let detail = recording.pipeline.stderr_tail();
-    recording.pipeline.dispose().await;
+    let detail = recording
+        .pipeline
+        .as_ref()
+        .map(Pipeline::stderr_tail)
+        .unwrap_or_default();
     let _ = app.emit(
         "recorder-error",
         RecorderError {
@@ -1242,24 +1410,8 @@ async fn recover_recording(app: &AppHandle, recording: Recording) {
             detail: Some(detail),
         },
     );
-    let Ok(ffmpeg_dir) = ffmpeg::binary::ensure_ffmpeg(app).await else {
-        return;
-    };
-    if tokio::fs::metadata(&recording.mkv)
-        .await
-        .is_ok_and(|m| m.len() > 0)
-    {
-        let path = finalize(
-            &ffmpeg_dir.join("ffmpeg.exe"),
-            &recording.mkv,
-            &recording.mp4,
-        )
-        .await;
-        let _ = app.emit(
-            "recorder-saved",
-            saved(&ffmpeg_dir, &path, "recording").await,
-        );
-    }
+    // Düşen süreç için durdurma hemen döner; yazılan parçalar birleştirilip kaydedilir.
+    let _ = stop_and_save(app, recording).await;
 }
 
 /// Anlık tekrar süreci düştüyse (ör. tam ekran oyuna geçişte ekran erişimi
@@ -1295,6 +1447,9 @@ async fn restart_replay(app: &AppHandle, replay: Replay) {
     match started {
         Ok(pipeline) => {
             let mut s = state(app).lock().await;
+            if s.mic_muted {
+                pipeline.set_mic_muted(true);
+            }
             if s.replay.is_none() {
                 s.replay = Some(Replay {
                     pipeline,
@@ -1339,15 +1494,7 @@ pub async fn shutdown(app: &AppHandle) {
         let _ = tokio::fs::remove_dir_all(&replay.dir).await;
     }
     if let Some(recording) = recording {
-        let _ = recording.pipeline.stop().await;
-        if let Ok(ffmpeg_dir) = ffmpeg::binary::ensure_ffmpeg(app).await {
-            finalize(
-                &ffmpeg_dir.join("ffmpeg.exe"),
-                &recording.mkv,
-                &recording.mp4,
-            )
-            .await;
-        }
+        let _ = stop_and_save(app, recording).await;
     }
 }
 

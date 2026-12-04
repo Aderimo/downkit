@@ -1607,7 +1607,12 @@
       "markerNeedsActive": "İşaret için önce kayıt ya da anlık tekrar açık olmalı",
       "gameDetected": "{{name}} açıldı: anlık tekrar başladı",
       "audioIssue": "Ses sorunu",
-      "starting": "Kayıt başlatılıyor…"
+      "starting": "Kayıt başlatılıyor…",
+      "paused": "Kayıt duraklatıldı",
+      "resumed": "Kayıt devam ediyor",
+      "micMuted": "Mikrofon susturuldu",
+      "micOn": "Mikrofon açık",
+      "notRecording": "Kayıt yapılmıyor"
     },
     "hotkeyReady": "Çalışıyor",
     "hotkeyDetected": "Algılandı",
@@ -1739,7 +1744,19 @@
     "screenMissing": "Seçili ekran artık bağlı değil. Kayıt ayarlarından başka bir ekran seç.",
     "lowDisk": "Diskte yer azalıyor. Dolarsa kayıt kendiliğinden durup kaydedilir.",
     "cpuHint": "Bu bilgisayarda kayıt işlemciyle yapılıyor. Oyun ya da kayıt takılırsa ayarı hafiflet.",
-    "cpuHintApply": "30 fps · 1080p yap"
+    "cpuHintApply": "30 fps · 1080p yap",
+    "pause": "Duraklat",
+    "resume": "Devam et",
+    "pausedNow": "Duraklatıldı",
+    "micMute": "Sustur",
+    "micUnmute": "Mikrofonu aç",
+    "micMutedShort": "Susturuldu",
+    "hotkeyPause": "Kaydı duraklat / devam et",
+    "hotkeyToggleMic": "Mikrofonu sustur / aç",
+    "hotkeyPushToTalk": "Bas-konuş (basılıyken mikrofon açık)",
+    "maxMinutes": "Kayıt şu süre sonra dursun",
+    "maxMinutesOff": "Sınır yok",
+    "maxReached": "Kayıt {{minutes}} dakikaya ulaştığı için durduruldu."
   },
   "themes": {
     "midnight": {

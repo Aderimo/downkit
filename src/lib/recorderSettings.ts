@@ -13,13 +13,24 @@ export type RecorderSource =
 
 /** Sistem geneli kısayollar (kayıt ve ekran görüntüsü aynı düzende kaydedilir). */
 export type RecorderHotkey =
-  "record" | "saveReplay" | "toggleReplay" | "marker" | "snip" | "snipFull" | "snipTranslate";
+  | "record"
+  | "pause"
+  | "toggleMic"
+  | "pushToTalk"
+  | "saveReplay"
+  | "toggleReplay"
+  | "marker"
+  | "snip"
+  | "snipFull"
+  | "snipTranslate";
 
 /** Anlık tekrar süresi kaydırıcıyla: 10 sn – 10 dk, 5 sn adım. */
 export const REPLAY_MIN_SECONDS = 10;
 export const REPLAY_MAX_SECONDS = 600;
 export const REPLAY_STEP_SECONDS = 5;
 export const RECORD_FPS = [30, 60] as const;
+/** Süre sınırı seçenekleri (dakika). */
+export const MAX_MINUTES = [5, 10, 15, 30, 60, 120, 180] as const;
 export const RECORD_HEIGHTS = [null, 2160, 1440, 1080, 720, 480] as const;
 /** Özel bit hızı kaydırıcısı (kbps). */
 export const BITRATE_MIN_KBPS = 2_000;
@@ -78,6 +89,8 @@ export interface RecorderSettings {
   /** Varsayılan kayıt klasörünün adı ("Kayıtlar" / "Recordings"): ilk
    * kullanımda o anki dilde sabitlenir. */
   defaultFolderName: string | null;
+  /** Kayıt bu kadar dakika sürünce kendiliğinden durur; boşsa sınır yok. */
+  maxMinutes: number | null;
   /** Kayıt düğmesine basınca 3-2-1 geri sayım. */
   countdown: boolean;
   /** Ekran kaydı düğmeyle başlatılınca DownKit penceresi küçülsün (kendini kaydetmesin). */
@@ -103,6 +116,10 @@ export interface RecorderSettings {
  * Code'un Alt+Shift+F'si) başka programlardan çalmasın. */
 export const DEFAULT_HOTKEYS: Record<RecorderHotkey, string | null> = {
   record: "Ctrl+Alt+F9",
+  pause: "Ctrl+Alt+F7",
+  toggleMic: "Ctrl+Alt+F6",
+  // Bas-konuş isteğe bağlı: atanınca mikrofon yalnızca tuş basılıyken açık.
+  pushToTalk: null,
   saveReplay: "Ctrl+Alt+F10",
   toggleReplay: "Ctrl+Alt+Shift+F10",
   marker: "Ctrl+Alt+F8",
@@ -135,6 +152,7 @@ export const DEFAULT_RECORDER_SETTINGS: RecorderSettings = {
   noiseLevel: "light",
   microphoneMono: false,
   defaultFolderName: null,
+  maxMinutes: null,
   countdown: false,
   minimizeOnStart: true,
   micHintSeen: false,
@@ -225,6 +243,7 @@ export function normalizeRecorderSettings(raw: unknown): RecorderSettings {
     microphoneMono: bool(r.microphoneMono, d.microphoneMono),
     defaultFolderName:
       typeof r.defaultFolderName === "string" && r.defaultFolderName ? r.defaultFolderName : null,
+    maxMinutes: MAX_MINUTES.includes(r.maxMinutes as 10) ? (r.maxMinutes as number) : null,
     countdown: bool(r.countdown, d.countdown),
     minimizeOnStart: bool(r.minimizeOnStart, d.minimizeOnStart),
     // Yeni kurulumda mikrofon zaten açık: ipucu gerekmez.
@@ -240,6 +259,9 @@ export function normalizeRecorderSettings(raw: unknown): RecorderSettings {
     replayOnGame: bool(r.replayOnGame, d.replayOnGame),
     hotkeys: {
       record: hotkey("record"),
+      pause: hotkey("pause"),
+      toggleMic: hotkey("toggleMic"),
+      pushToTalk: hotkey("pushToTalk"),
       saveReplay: hotkey("saveReplay"),
       toggleReplay: hotkey("toggleReplay"),
       marker: hotkey("marker"),

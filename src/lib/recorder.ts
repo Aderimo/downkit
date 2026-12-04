@@ -57,6 +57,9 @@ import {
   replayStop,
   recorderAppRunning,
   recorderAudioMonitor,
+  recorderPause,
+  recorderResume,
+  recorderSetMicMuted,
   recorderFullscreenApp,
   onRecorderMonitor,
   textFileWrite,
@@ -349,6 +352,8 @@ export async function startRecording(): Promise<void> {
       const settings = getRecorderSettings();
       const { options, folderFallback } = await buildOptions(settings);
       const dir = await resolveOutputDir();
+      // Bas-konuş atanmışsa mikrofon tuşa basılana kadar kapalı başlar.
+      await recorderSetMicMuted(settings.hotkeys.pushToTalk !== null).catch(() => {});
       const encoder = await recorderStart(
         options,
         dir,
@@ -405,6 +410,38 @@ export async function toggleRecordingFromApp(): Promise<void> {
   await startRecording();
 }
 
+/** Kaydı duraklatır ya da devam ettirir (dosyaya duraklatılan süre girmez). */
+export async function togglePause(): Promise<void> {
+  const recording = store().status.recording;
+  if (!recording) {
+    void feedback("info", t("recorder.hud.notRecording"));
+    return;
+  }
+  const paused = recording.paused === true;
+  const ok = await run(
+    "record",
+    () => (paused ? recorderResume() : recorderPause()),
+    paused ? "recorder.startFailed" : "recorder.stopFailed",
+  );
+  if (ok) void feedback("info", paused ? t("recorder.hud.resumed") : t("recorder.hud.paused"));
+}
+
+/** Mikrofonu susturur / açar; oturum yoksa yalnızca sonraki oturum için hatırlanır. */
+export async function setMicMuted(muted: boolean): Promise<void> {
+  try {
+    await recorderSetMicMuted(muted);
+    await syncStatus();
+  } catch {
+    // Tauri dışında yok.
+  }
+}
+
+export async function toggleMic(): Promise<void> {
+  const muted = !(store().status.recording?.micMuted ?? false);
+  await setMicMuted(muted);
+  void feedback("info", muted ? t("recorder.hud.micMuted") : t("recorder.hud.micOn"));
+}
+
 export function toggleRecording(): Promise<void> {
   return store().status.recording ? stopRecording() : startRecording();
 }
@@ -415,6 +452,7 @@ export async function startReplay(): Promise<void> {
     "replay",
     async () => {
       const { options } = await buildOptions(settings);
+      await recorderSetMicMuted(settings.hotkeys.pushToTalk !== null).catch(() => {});
       patch({ encoder: await replayStart(options, settings.replaySeconds) });
     },
     "recorder.replayFailed",
@@ -555,6 +593,10 @@ function onSaved(saved: SavedRecording) {
 
 const HOTKEY_ACTIONS: Record<RecorderHotkey, () => Promise<void>> = {
   record: toggleRecording,
+  pause: togglePause,
+  toggleMic: () => toggleMic(),
+  // Bas-konuş: basılınca açılır; bırakınca kapanması aşağıda (Released) yapılır.
+  pushToTalk: () => setMicMuted(false),
   saveReplay,
   toggleReplay,
   snip: () => capture("region"),
@@ -578,6 +620,10 @@ async function registerOne(key: RecorderHotkey, accelerator: string): Promise<bo
   try {
     const ctrlAlt = /ctrl|control/i.test(accelerator) && /alt/i.test(accelerator);
     await register(accelerator, (event) => {
+      if (key === "pushToTalk" && event.state === "Released") {
+        void setMicMuted(true);
+        return;
+      }
       if (event.state !== "Pressed") return;
       void (async () => {
         // AltGr Windows'a Ctrl+Alt olarak gelir: Türkçe Q'da "@" yazmak kaydı başlatmasın.
@@ -737,6 +783,13 @@ async function initRecorderOnce(): Promise<void> {
   await onRecorderStatus((status) => {
     patch({ status });
     announceAudioIssues(status.audio);
+    // Süre sınırı: kayıt istenen süreye ulaşınca kendiliğinden durur.
+    const max = getRecorderSettings().maxMinutes;
+    const rec = status.recording;
+    if (max && rec && !rec.paused && rec.seconds >= max * 60 && !store().pending) {
+      patch({ notice: t("recorder.maxReached", { minutes: max }) });
+      void stopRecording();
+    }
   });
   await onRecorderLevels((levels) => setLevels(levels));
   await onRecorderMonitor(({ levels, audio }) => {

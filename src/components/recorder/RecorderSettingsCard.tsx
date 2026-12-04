@@ -26,6 +26,7 @@ import {
   RECORD_SPEEDS,
   useRecorderSettings,
   type RecorderSource,
+  MAX_MINUTES,
 } from "../../lib/recorderSettings";
 import { useSettingsStore } from "../../lib/appSettings";
 import { refreshSources, resolveOutputDir } from "../../lib/recorder";
@@ -438,6 +439,22 @@ export function RecorderSettingsCard() {
             />
           </label>
           <label className="flex items-center justify-between gap-3 text-sm">
+            {t("recorder.maxMinutes")}
+            <Select
+              className="w-36"
+              value={settings.maxMinutes ?? 0}
+              ariaLabel={t("recorder.maxMinutes")}
+              onChange={(v) => update({ maxMinutes: v === 0 ? null : v })}
+              options={[
+                { value: 0, label: t("recorder.maxMinutesOff") },
+                ...MAX_MINUTES.map((m) => ({
+                  value: m,
+                  label: t("recorder.minutes", { n: m }),
+                })),
+              ]}
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 text-sm">
             {t("recorder.countdown")}
             <Switch
               checked={settings.countdown}
@@ -568,6 +585,9 @@ export function RecorderSettingsCard() {
         <Group icon={<Keyboard size={16} />} title={t("recorder.hotkeys")} tour="record-hotkeys">
           <p className="text-xs text-[var(--dk-text-muted)]">{t("recorder.hotkeysHint")}</p>
           <HotkeyInput id="record" label={t("recorder.hotkeyRecord")} />
+          <HotkeyInput id="pause" label={t("recorder.hotkeyPause")} />
+          <HotkeyInput id="toggleMic" label={t("recorder.hotkeyToggleMic")} />
+          <HotkeyInput id="pushToTalk" label={t("recorder.hotkeyPushToTalk")} />
           <HotkeyInput id="saveReplay" label={t("recorder.hotkeySave")} />
           <HotkeyInput id="toggleReplay" label={t("recorder.hotkeyToggleReplay")} />
           <HotkeyInput id="marker" label={t("recorder.hotkeyMarker")} />

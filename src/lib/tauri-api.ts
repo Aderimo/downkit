@@ -683,6 +683,19 @@ export function recorderStart(
   return invoke("recorder_start", { options, outputDir, name, byApp, folderFallback });
 }
 
+export function recorderPause(): Promise<void> {
+  return invoke("recorder_pause");
+}
+
+export function recorderResume(): Promise<void> {
+  return invoke("recorder_resume");
+}
+
+/** Mikrofonu kayıt/anlık tekrar sürerken susturur ya da açar. */
+export function recorderSetMicMuted(muted: boolean): Promise<void> {
+  return invoke("recorder_set_mic_muted", { muted });
+}
+
 export function recorderStop(): Promise<SavedRecording> {
   return invoke("recorder_stop");
 }

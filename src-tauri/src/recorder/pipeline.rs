@@ -133,6 +133,9 @@ pub struct Pipeline {
     audio_stop: Arc<AtomicBool>,
     writer: Option<tokio::task::JoinHandle<()>>,
     captures: Vec<(AudioSource, Capture)>,
+    /// Karıştırıcı ve mikrofon izi: kayıt sürerken mikrofonu susturmak için.
+    mixer: Option<Arc<Mutex<Mixer>>>,
+    mic_track: Option<usize>,
     pub progress: Arc<Mutex<Progress>>,
     stderr: Arc<Mutex<String>>,
 }
@@ -150,6 +153,11 @@ impl Pipeline {
         let origin = now_ticks();
         let mixer = (!audio_plan.is_empty()).then(|| Arc::new(Mutex::new(Mixer::default())));
         let captures = audio_plan.start_captures(mixer.as_ref(), origin);
+        // Mikrofon izi sistem sesinden sonra eklenir.
+        let mic_track = audio_plan
+            .microphone
+            .as_ref()
+            .map(|_| usize::from(audio_plan.system.is_some()));
 
         let pipe_name = format!(r"\\.\pipe\downkit-rec-{}", Uuid::new_v4().simple());
         let server = match &mixer {
@@ -275,6 +283,8 @@ impl Pipeline {
             audio_stop,
             writer,
             captures,
+            mixer: mixer.clone(),
+            mic_track,
             progress,
             stderr,
         })
@@ -296,6 +306,16 @@ impl Pipeline {
     /// Gürültü kapısından önce ölçülür: kapı kısarken de gösterge konuşmayı gösterir.
     pub fn take_levels(&self) -> Vec<f32> {
         take_peaks(&self.captures)
+    }
+
+    /// Mikrofonu susturur / açar (dosyaya sessizlik yazılır, iz bozulmaz).
+    pub fn set_mic_muted(&self, muted: bool) {
+        if let (Some(mixer), Some(track)) = (&self.mixer, self.mic_track) {
+            mixer
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .set_muted(track, muted);
+        }
     }
 
     /// Ses kaynaklarının durumu (kullanılan aygıt, sorun).

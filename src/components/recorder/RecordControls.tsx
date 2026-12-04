@@ -7,6 +7,8 @@ import {
   Mic,
   MicOff,
   Monitor,
+  Pause,
+  Play,
   Rewind,
   Save,
   Square,
@@ -25,6 +27,8 @@ import {
 import {
   replayLengthText,
   saveReplay,
+  toggleMic,
+  togglePause,
   toggleRecordingFromApp,
   toggleReplay,
 } from "../../lib/recorder";
@@ -207,6 +211,7 @@ function AudioRow({ kind, index }: { kind: "system" | "microphone"; index: numbe
   const noDevice = on && list !== undefined && list.length === 0;
   const Icon = isMic ? (on ? Mic : MicOff) : on ? Volume2 : VolumeX;
   const label = t(`recorder.audioSource.${kind}`);
+  const micMuted = useRecorderStore((s) => s.status.recording?.micMuted ?? false);
   const toggle = () => update(isMic ? { microphone: !on } : { systemAudio: !on });
   const fixPage = issue === "blocked" ? "privacy" : "sound";
 
@@ -242,6 +247,23 @@ function AudioRow({ kind, index }: { kind: "system" | "microphone"; index: numbe
         >
           <Icon size={17} />
         </button>
+        {isMic && on && live ? (
+          <button
+            type="button"
+            onClick={() => void toggleMic()}
+            aria-pressed={micMuted}
+            title={micMuted ? t("recorder.micUnmute") : t("recorder.micMute")}
+            aria-label={micMuted ? t("recorder.micUnmute") : t("recorder.micMute")}
+            className={`flex h-9 shrink-0 items-center gap-1 rounded-lg border-2 px-2 text-xs font-semibold ${
+              micMuted
+                ? "border-[var(--dk-error)] bg-[var(--dk-error)]/15 text-[var(--dk-error)]"
+                : "border-[var(--dk-border-strong)] text-[var(--dk-text-muted)]"
+            }`}
+          >
+            {micMuted ? <MicOff size={14} /> : <Mic size={14} />}
+            {micMuted ? t("recorder.micMutedShort") : t("recorder.micMute")}
+          </button>
+        ) : null}
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-xs">
             <span className="font-semibold text-[var(--dk-text)]">{label}</span>
@@ -496,9 +518,26 @@ export function RecordCard() {
             <span className="h-9 w-9 rounded-full bg-[var(--dk-error)] shadow-[0_0_24px_rgb(248_113_113/45%)]" />
           )}
         </button>
+        {active ? (
+          <button
+            type="button"
+            onClick={() => void togglePause()}
+            disabled={busy}
+            aria-label={recording?.paused ? t("recorder.resume") : t("recorder.pause")}
+            title={recording?.paused ? t("recorder.resume") : t("recorder.pause")}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-4 border-[var(--dk-border-strong)] bg-[var(--dk-surface-2)] transition hover:border-[var(--dk-warning)] disabled:opacity-60"
+          >
+            {recording?.paused ? <Play size={20} /> : <Pause size={20} />}
+          </button>
+        ) : null}
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-sm text-[var(--dk-text-muted)]">
-            {active ? (
+            {recording?.paused ? (
+              <span className="flex items-center gap-1.5 font-semibold text-[var(--dk-warning)]">
+                <Pause size={14} />
+                {t("recorder.pausedNow")}
+              </span>
+            ) : active ? (
               <span className="flex items-center gap-1.5 font-semibold text-[var(--dk-error)]">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--dk-error)]" />
                 {t("recorder.recordingNow")}
@@ -514,7 +553,10 @@ export function RecordCard() {
             )}
           </p>
           <p className="font-mono text-4xl font-semibold text-white tabular-nums">
-            <DurationClock seconds={recording?.seconds ?? 0} active={active} />
+            <DurationClock
+              seconds={recording?.seconds ?? 0}
+              active={active && !recording?.paused}
+            />
           </p>
           <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-[var(--dk-text-muted)]">
             <Monitor size={13} className="shrink-0" />

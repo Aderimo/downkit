@@ -126,6 +126,10 @@ export interface RecorderStatus {
     stalled?: boolean;
     /** Kayıt diskinde yer azaldı (dolunca kayıt kendiliğinden durup kaydedilir). */
     lowDisk?: boolean;
+    /** Duraklatıldı. */
+    paused?: boolean;
+    /** Mikrofon susturuldu. */
+    micMuted?: boolean;
   } | null;
   replay: { bufferedSeconds: number; seconds: number; encoder: string } | null;
   /** Açık oturumun ses kaynakları (yoksa boş). */
