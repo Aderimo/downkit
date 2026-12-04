@@ -40,7 +40,10 @@ export function ConvertScreen() {
   const { t } = useTranslation();
   const [chosen, setTarget] = useState<ConvertTarget>("mp4");
   // Seçim dosyaya uymuyorsa uyan hedef kullanılır (ör. ses dosyasında MP3).
-  const target = fitTarget(chosen, useConvertFile((s) => s.info));
+  const target = fitTarget(
+    chosen,
+    useConvertFile((s) => s.info),
+  );
   const choice = (f: OutputFormat) => ({ value: f, title: f.toUpperCase(), desc: t(DESC_KEYS[f]) });
   const gifChoice = { value: "gif" as const, title: "GIF", desc: t("presets.gifDesc") };
 

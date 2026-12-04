@@ -293,7 +293,10 @@ mod tests {
 
     #[test]
     fn kopyalamada_ses_hedefi_goruntuyu_atar() {
-        assert_eq!(build_copy_args("m4a")[..5], ["-vn", "-sn", "-dn", "-c:a", "copy"]);
+        assert_eq!(
+            build_copy_args("m4a")[..5],
+            ["-vn", "-sn", "-dn", "-c:a", "copy"]
+        );
         assert!(is_audio_target("mp3") && !is_audio_target("mp4"));
         assert!(build_copy_args("mp4").contains(&"+faststart".to_string()));
     }
