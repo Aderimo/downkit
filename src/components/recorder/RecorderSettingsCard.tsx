@@ -27,6 +27,7 @@ import {
   useRecorderSettings,
   type RecorderSource,
   MAX_MINUTES,
+  SILENT_ALERT_SECONDS,
 } from "../../lib/recorderSettings";
 import { useSettingsStore } from "../../lib/appSettings";
 import { refreshSources, resolveOutputDir } from "../../lib/recorder";
@@ -565,6 +566,39 @@ export function RecorderSettingsCard() {
                 label={t("recorder.micMono")}
               />
             </label>
+            <label className="flex items-center justify-between gap-3 text-sm">
+              <span className="min-w-0">
+                <span className="block">{t("recorder.audioAlerts")}</span>
+                <span className="block text-[11px] text-[var(--dk-text-muted)]">
+                  {t("recorder.audioAlertsHint")}
+                </span>
+              </span>
+              <Switch
+                checked={settings.audioAlerts}
+                onChange={(audioAlerts) => update({ audioAlerts })}
+                label={t("recorder.audioAlerts")}
+              />
+            </label>
+            {settings.audioAlerts ? (
+              <label className="flex items-center justify-between gap-3 text-sm">
+                {t("recorder.silentAlert")}
+                <Select
+                  className="w-40"
+                  value={settings.silentAlertSeconds}
+                  ariaLabel={t("recorder.silentAlert")}
+                  onChange={(silentAlertSeconds) => update({ silentAlertSeconds })}
+                  options={SILENT_ALERT_SECONDS.map((sec) => ({
+                    value: sec,
+                    label:
+                      sec === 0
+                        ? t("recorder.silentAlertOff")
+                        : sec < 60
+                          ? t("recorder.seconds", { n: sec })
+                          : t("recorder.minutes", { n: sec / 60 }),
+                  }))}
+                />
+              </label>
+            ) : null}
             <label className="flex items-center justify-between gap-3 text-sm">
               <span className="min-w-0">
                 <span className="block">{t("recorder.micSeparate")}</span>

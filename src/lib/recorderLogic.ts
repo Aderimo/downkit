@@ -1,3 +1,4 @@
+import type { RecorderSettings } from "./recorderSettings";
 // Ekran kaydının saf yardımcıları: kaynak seçimi, dosya adı, sistem geneli kısayol.
 
 import type { CaptureTarget, MonitorInfo, RecorderSources, WindowInfo } from "../types/recorder";
@@ -300,3 +301,18 @@ export const HOTKEY_SUGGESTIONS: readonly string[] = [
   "Ctrl+Alt+Numpad0",
   "Ctrl+Alt+Numpad1",
 ];
+
+/** Ses sorunu köşede bildirilmeli mi: "sessiz" uyarısı ayardaki süre kesintisiz
+ * sürünce, öteki sorunlar hemen (ayar kapalıysa hiç). */
+export function audioAlertDue(
+  key: string,
+  since: number,
+  now: number,
+  settings: Pick<RecorderSettings, "audioAlerts" | "silentAlertSeconds">,
+): boolean {
+  if (!settings.audioAlerts) return false;
+  if (key.endsWith(":silent")) {
+    return settings.silentAlertSeconds > 0 && now - since >= settings.silentAlertSeconds * 1000;
+  }
+  return true;
+}

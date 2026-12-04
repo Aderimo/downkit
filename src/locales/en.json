@@ -1774,7 +1774,11 @@
     "hotkeyPushToTalk": "Push to talk (mic on while held)",
     "maxMinutes": "Stop recording after",
     "maxMinutesOff": "No limit",
-    "maxReached": "Recording stopped because it reached {{minutes}} minutes."
+    "maxReached": "Recording stopped because it reached {{minutes}} minutes.",
+    "audioAlerts": "Show audio problems in the corner",
+    "audioAlertsHint": "When off, warnings only appear on the Record page. Each problem is shown at most once per recording.",
+    "silentAlert": "Notify if the mic is silent for",
+    "silentAlertOff": "Never"
   },
   "themes": {
     "midnight": {

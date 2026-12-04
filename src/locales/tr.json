@@ -1769,7 +1769,11 @@
     "hotkeyPushToTalk": "Bas-konuş (basılıyken mikrofon açık)",
     "maxMinutes": "Kayıt şu süre sonra dursun",
     "maxMinutesOff": "Sınır yok",
-    "maxReached": "Kayıt {{minutes}} dakikaya ulaştığı için durduruldu."
+    "maxReached": "Kayıt {{minutes}} dakikaya ulaştığı için durduruldu.",
+    "audioAlerts": "Ses sorunlarında köşede bildir",
+    "audioAlertsHint": "Kapalıyken uyarılar yalnızca Kayıt ekranında görünür. Her sorun kayıt başına en çok bir kez bildirilir.",
+    "silentAlert": "Mikrofon şu süre sessizse bildir",
+    "silentAlertOff": "Hiç bildirme"
   },
   "themes": {
     "midnight": {

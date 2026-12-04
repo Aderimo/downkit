@@ -16,7 +16,7 @@ import { playChime } from "./chime";
 import { getSettings } from "./appSettings";
 import { setLevels } from "./levels";
 import { capture } from "./snipActions";
-import { hotkeyLabel } from "./recorderLogic";
+import { audioAlertDue, hotkeyLabel } from "./recorderLogic";
 import {
   getRecorderSettings,
   useRecorderSettings,
@@ -274,21 +274,38 @@ export async function stopAudioMonitor(): Promise<void> {
   }
 }
 
-/** Kayıt ya da anlık tekrar sırasında yeni çıkan ses sorunu bir kez bildirilir. */
+/** Kayıt ya da anlık tekrar sırasında çıkan ses sorunları köşede bildirilir:
+ * her sorun oturum başına EN ÇOK BİR KEZ (eskiden mikrofon her susup
+ * konuştuğunda yeniden çıkıyordu). "Ses gelmiyor" uyarısı ayardaki süre boyunca
+ * kesintisiz sürerse gösterilir (konuşmamak da sessizlik sayılır); ayarlardan
+ * kapatılabilir. Kayıt kartındaki uyarı her zaman görünür. */
+const issueSince = new Map<string, number>();
 let announcedIssues = new Set<string>();
 
-function announceAudioIssues(audio: AudioState[] | undefined) {
-  const live = audio ?? [];
-  const current = new Set(live.filter((a) => a.issue).map((a) => `${a.source}:${a.issue}`));
+function announceAudioIssues(audio: AudioState[] | undefined, live: boolean) {
+  if (!live) {
+    // Oturum bitti: sonraki oturumda yeniden bildirilebilir.
+    issueSince.clear();
+    announcedIssues = new Set();
+    return;
+  }
+  const now = Date.now();
+  const current = new Set(
+    (audio ?? []).filter((a) => a.issue).map((a) => `${a.source}:${a.issue}`),
+  );
+  for (const key of [...issueSince.keys()]) if (!current.has(key)) issueSince.delete(key);
+  const settings = getRecorderSettings();
   for (const key of current) {
+    if (!issueSince.has(key)) issueSince.set(key, now);
     if (announcedIssues.has(key)) continue;
+    if (!audioAlertDue(key, issueSince.get(key)!, now, settings)) continue;
+    announcedIssues.add(key);
     const [source, issue] = key.split(":");
     void feedback(
       "error",
       t(`recorder.audioIssue.${issue}`, { source: t(`recorder.audioSource.${source}`) }),
     );
   }
-  announcedIssues = current;
 }
 
 /** Tek seferde bir kayıt işlemi. Başka biri sürerken basılan kısayol sessizce
@@ -782,7 +799,7 @@ export async function initRecorder(): Promise<void> {
 async function initRecorderOnce(): Promise<void> {
   await onRecorderStatus((status) => {
     patch({ status });
-    announceAudioIssues(status.audio);
+    announceAudioIssues(status.audio, status.recording !== null || status.replay !== null);
     // Süre sınırı: kayıt istenen süreye ulaşınca kendiliğinden durur.
     const max = getRecorderSettings().maxMinutes;
     const rec = status.recording;

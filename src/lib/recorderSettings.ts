@@ -29,6 +29,8 @@ export const REPLAY_MIN_SECONDS = 10;
 export const REPLAY_MAX_SECONDS = 600;
 export const REPLAY_STEP_SECONDS = 5;
 export const RECORD_FPS = [30, 60] as const;
+/** "Mikrofondan ses gelmiyor" uyarısının süresi (saniye); 0 = kapalı. */
+export const SILENT_ALERT_SECONDS = [0, 30, 60, 120, 300] as const;
 /** Süre sınırı seçenekleri (dakika). */
 export const MAX_MINUTES = [5, 10, 15, 30, 60, 120, 180] as const;
 export const RECORD_HEIGHTS = [null, 2160, 1440, 1080, 720, 480] as const;
@@ -91,6 +93,10 @@ export interface RecorderSettings {
   defaultFolderName: string | null;
   /** Kayıt bu kadar dakika sürünce kendiliğinden durur; boşsa sınır yok. */
   maxMinutes: number | null;
+  /** Ses sorunları (izin yok, aygıt yok…) köşede bildirilsin. */
+  audioAlerts: boolean;
+  /** Mikrofondan bu kadar saniye hiç ses gelmezse bildirilir; 0 = hiç. */
+  silentAlertSeconds: number;
   /** Kayıt düğmesine basınca 3-2-1 geri sayım. */
   countdown: boolean;
   /** Ekran kaydı düğmeyle başlatılınca DownKit penceresi küçülsün (kendini kaydetmesin). */
@@ -153,6 +159,9 @@ export const DEFAULT_RECORDER_SETTINGS: RecorderSettings = {
   microphoneMono: false,
   defaultFolderName: null,
   maxMinutes: null,
+  audioAlerts: true,
+  // Konuşmamak da sessizliktir: kısa sürede uyarmak rahatsız ediyordu.
+  silentAlertSeconds: 120,
   countdown: false,
   minimizeOnStart: true,
   micHintSeen: false,
@@ -244,6 +253,10 @@ export function normalizeRecorderSettings(raw: unknown): RecorderSettings {
     defaultFolderName:
       typeof r.defaultFolderName === "string" && r.defaultFolderName ? r.defaultFolderName : null,
     maxMinutes: MAX_MINUTES.includes(r.maxMinutes as 10) ? (r.maxMinutes as number) : null,
+    audioAlerts: bool(r.audioAlerts, d.audioAlerts),
+    silentAlertSeconds: SILENT_ALERT_SECONDS.includes(r.silentAlertSeconds as 60)
+      ? (r.silentAlertSeconds as number)
+      : d.silentAlertSeconds,
     countdown: bool(r.countdown, d.countdown),
     minimizeOnStart: bool(r.minimizeOnStart, d.minimizeOnStart),
     // Yeni kurulumda mikrofon zaten açık: ipucu gerekmez.

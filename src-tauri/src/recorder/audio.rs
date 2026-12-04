@@ -365,7 +365,9 @@ pub type Sink = Option<(Arc<Mutex<Mixer>>, usize)>;
 /// Seçilen aygıt bu kadar art arda açılamazsa varsayılana geçilir.
 const PREFERRED_RETRIES: u32 = 3;
 /// Mikrofondan bu kadar süre hiç ses gelmezse "sessiz" uyarısı.
-const SILENT_AFTER: Duration = Duration::from_secs(8);
+/// Konuşmamak da sessizliktir: kısa tutulunca kart boşuna uyarıyordu. Köşedeki
+/// bildirimin süresi ayrıca ayarlardan seçilir.
+const SILENT_AFTER: Duration = Duration::from_secs(20);
 
 /// Yakalamayı başlatır; paketler `sink`teki izine, `origin` anına göre kare
 /// dizinleriyle yazılır.

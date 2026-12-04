@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  audioAlertDue,
   captureTarget,
   fileStamp,
   hotkeyFromEvent,
@@ -158,5 +159,20 @@ describe("kısayol atama", () => {
     // Türkçe Q'da Ctrl+Alt+Q "@" yazar.
     expect(press(81, "@", { ctrl: true, alt: true })).toEqual({ reason: "altGr", char: "@" });
     expect(press(82, "r", { ctrl: true, alt: true })).toEqual({ combo: "Ctrl+Alt+R" });
+  });
+});
+
+describe("ses uyarısı", () => {
+  const on = { audioAlerts: true, silentAlertSeconds: 60 };
+  it("sessizlik ayardaki süre dolunca bildirilir, öteki sorunlar hemen", () => {
+    expect(audioAlertDue("microphone:silent", 0, 30_000, on)).toBe(false);
+    expect(audioAlertDue("microphone:silent", 0, 60_000, on)).toBe(true);
+    expect(audioAlertDue("microphone:blocked", 0, 0, on)).toBe(true);
+  });
+  it("kapalıysa hiç bildirilmez; sessizlik 0 ise yalnız o kapanır", () => {
+    expect(audioAlertDue("microphone:blocked", 0, 0, { ...on, audioAlerts: false })).toBe(false);
+    const noSilent = { ...on, silentAlertSeconds: 0 };
+    expect(audioAlertDue("microphone:silent", 0, 999_999, noSilent)).toBe(false);
+    expect(audioAlertDue("system:missing", 0, 0, noSilent)).toBe(true);
   });
 });
