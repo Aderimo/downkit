@@ -3,6 +3,37 @@
 The notes shown in the app (Settings → Patch notes) live in `src/lib/releaseNotes.ts`; this
 file is the same history for GitHub.
 
+## v0.5.0 — 2026-12-04
+
+**Recording**
+
+- Microphone audio no longer goes missing: late audio packets (USB, Bluetooth, virtual mics, busy
+  PCs) were dropped; the capture thread is now real-time priority and event driven.
+- A briefly disconnected microphone no longer switches the recording to another mic for good.
+- Audio problems are reported (access blocked, device in use, no device, silent, unsupported
+  format, switched) with a button to the right Windows setting.
+- Live microphone test on the Record page; mic on by default for new installs; "Windows default"
+  shows the device name; communications-default microphone preferred.
+- Faster start: encoder/capture checks run in the background ahead of time, shorter probe
+  timeout, no probing of vendors the PC doesn't have, single preparation step.
+- Pause / resume, mute microphone, push to talk, time limit, optional countdown, minimise on start.
+- Stop always finalises the file first; disk space checks; repair only deletes DownKit's own MKVs;
+  AltGr no longer triggers Ctrl+Alt hotkeys; start guard against double starts.
+
+**Editor**
+
+- One simple mode with labelled tools and a fixed layout; rarely used pro tools removed from the
+  interface (old projects still open and export).
+- New Zoom tool with "Follow object" tracking.
+- Detached audio is kept on export and follows its clip on split/delete/duplicate.
+
+**General**
+
+- Tool downloads: timeouts, retries, streamed to disk, SHA-256 verified; tools in Local app data;
+  "Repair tools".
+- Window fits the screen and remembers its position; smaller interface sizes; error boundary;
+  CSP; WebView2 bootstrapper in the installer.
+
 ## v0.4.0 — 2026-10-16
 
 DownKit is back as one free, open-source (MIT) app. Everything that was paid is gone: no Pro,

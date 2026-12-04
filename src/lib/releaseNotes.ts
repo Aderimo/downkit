@@ -19,6 +19,62 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.5.0",
+    date: "2026-12-04",
+    tr: {
+      added: [
+        "Kayıt ekranında canlı mikrofon testi: kayda başlamadan sesin geliyor mu görürsün; hangi mikrofonun kullanıldığı yazar",
+        "Ses sorunları söylenir: mikrofon izni kapalı, aygıt başka programda, ses gelmiyor, seçtiğin mikrofon bağlı değil — tek tıkla Windows ayarı",
+        "Kaydı duraklat / devam et (Ctrl+Alt+F7), mikrofonu sustur (Ctrl+Alt+F6), bas-konuş kısayolu ve kayıt süre sınırı",
+        "İsteğe bağlı 3-2-1 geri sayım; ekran kaydında DownKit kendini kaydetmesin diye küçülür",
+        "Düzenleyici sadeleşti: tek, basit mod; simgelerin altında adları yazıyor; sabit yerleşim",
+        'Yakınlaştır aracı ve "Nesneyi takip et": kutuyu bir şeyin üstüne koy, yakınlaştırma onu izlesin',
+        'Ayarlar → "Araçları onar"; arayüz boyutuna Küçük / Çok küçük',
+        "Pencere ekrana sığar, boyutu ve yeri hatırlanır",
+      ],
+      fixed: [
+        "Mikrofon sesi bazı bilgisayarlarda kayda girmiyordu (USB, Bluetooth ve sanal mikrofonlarda geç gelen ses atılıyordu)",
+        "Seçilen mikrofon bir an kopunca kayıt sonuna kadar başka mikrofona geçiyordu",
+        "Kayıt geç başlıyordu: kodlayıcı denemeleri artık önceden ve çok daha hızlı yapılır",
+        'Kısayolla başlatınca hemen "başlatılıyor" bildirimi; çift basış iki kayıt açmıyor',
+        "Türkçe klavyede AltGr ile @ yazarken kayıt başlıyordu",
+        "Disk dolunca kayıt bozulmuyor: kendiliğinden durup kaydedilir",
+        "Kaydet zili kayda giriyordu",
+        "Düzenleyici: videodan ayrılan ses dışa aktarımda kayboluyordu",
+        "Düzenleyici: ayrılan ses bölme, silme ve çoğaltmada klibiyle birlikte gider",
+        "Yavaş ağda indirmeler ve araç kurulumu sonsuza dek bekliyordu",
+        "Bir sayfa hata verince bütün program boş pencereye dönüyordu",
+        "İngilizce arayüzde bazı hatalar Türkçe görünüyordu",
+      ],
+    },
+    en: {
+      added: [
+        "Live microphone test on the Record page: see whether your voice comes through before recording, and which microphone is used",
+        "Audio problems are explained: microphone access blocked, device used by another program, no sound, chosen microphone unplugged — with a one-click Windows setting",
+        "Pause / resume recording (Ctrl+Alt+F7), mute the microphone (Ctrl+Alt+F6), push to talk and a recording time limit",
+        "Optional 3-2-1 countdown; DownKit minimises so it doesn't record itself",
+        "Simpler editor: one simple mode, labels under the icons, a fixed layout",
+        'Zoom tool and "Follow object": put the box on something and the zoom follows it',
+        'Settings → "Repair tools"; Small / Extra small interface sizes',
+        "The window fits the screen and remembers its size and position",
+      ],
+      fixed: [
+        "Microphone audio was missing on some PCs (late audio from USB, Bluetooth and virtual mics was dropped)",
+        "If the chosen microphone dropped out briefly, recording switched to another mic until the end",
+        "Recording started late: encoder checks now run ahead of time and much faster",
+        'Instant "starting" notice from the hotkey; a double press no longer opens two recordings',
+        "Typing @ with AltGr on Turkish/German keyboards started recording",
+        "A full disk no longer corrupts the recording: it stops and saves",
+        "The save chime ended up in recordings",
+        "Editor: audio detached from a video was lost on export",
+        "Editor: detached audio now follows its clip when splitting, deleting and duplicating",
+        "Downloads and tool setup could wait forever on slow networks",
+        "An error on one page turned the whole app into a blank window",
+        "Some errors appeared in Turkish in the English interface",
+      ],
+    },
+  },
+  {
     version: "0.4.0",
     date: "2026-10-16",
     tr: {

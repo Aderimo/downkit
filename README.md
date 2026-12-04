@@ -57,24 +57,16 @@ the same job on all of them.
 
 ![Clip editor](docs/screenshots/en/editor.png)
 
-Multi-track timeline, split with **S**, ripple delete, J/L cuts, keyframes with easing, timed
-zoom, 47 transitions, look effects, colour correction, text, logos and stickers, undo/redo.
+A simple editor anyone can use: line up videos side by side on the timeline, split with **S**,
+delete, detach audio from video, zoom the timeline in / out, undo / redo. Tool names are written
+under their icons.
 
-- **Vertical video**: camera + game layouts, face-tracking crop, live phone preview with safe
-  areas, one project exported to 9:16 / 1:1 / 4:5 / 16:9.
-- **Captions**: on-device automatic captions, style gallery, active-word highlight, transcript
-  editor, SRT / VTT.
-- **Audio**: noise / wind / echo repair, bass-mid-treble equaliser, compressor, limiter,
-  social media loudness, beat-synced cuts, voiceover.
-
-### ✨ Motion titles
-
-![Motion titles](docs/screenshots/en/motion-titles.png)
-
-Animated lower thirds, title cards, logo reveals, kinetic type and social templates — type
-your text, pick a colour, place it over the video. Drawn by the open-source
-[EffectCraft](https://github.com/storytold/effectcraft) engine. Lottie (`.json`) animations
-work too.
+- **Zoom and follow**: zoom into part of the video; put the box on something and press
+  "Follow object" so the zoom follows it.
+- **Text, music, transitions, filters and colour**: a few simple, clear options.
+- **Vertical video**: face-tracking crop and camera + game layouts; one project exported to
+  9:16 / 1:1 / 4:5 / 16:9.
+- **Blur**: cover faces or private details.
 
 ### 🔴 Screen recording and instant replay
 
@@ -110,7 +102,7 @@ On first launch DownKit downloads FFmpeg, yt-dlp and Deno once. Settings live in
 
 ## Privacy
 
-No telemetry, no account. Editing, recording and captions run on your computer; your files are
+No telemetry, no account. Editing and recording run on your computer; your files are
 never uploaded. DownKit only goes online to download the links you paste, to fetch its tools
 from their official pages and to check GitHub for a new version.
 

@@ -57,25 +57,16 @@ aynı işi hepsine birden uygula.
 
 ![Klip düzenleyici](docs/screenshots/tr/editor.png)
 
-Çok izli zaman çizelgesi, **S** ile böl, boşluğu kapatarak sil, J/L kesme, yumuşatmalı anahtar
-kareler, zamanlı yakınlaştırma, 47 geçiş, görünüm efektleri, renk düzeltme, yazı, logo ve
-çıkartma, geri al / yinele.
+Herkesin kolayca kullanabileceği basit düzenleyici: videoları zaman çizelgesinde yan yana diz,
+**S** ile böl, sil, sesi videodan ayır, zaman çizelgesini yakınlaştır / uzaklaştır, geri al / yinele.
+Araçların simgelerinin altında adları yazar.
 
-- **Dikey video**: kamera + oyun düzenleri, yüz takibiyle kırpma, güvenli alanlı canlı telefon
-  önizlemesi, tek projeden 9:16 / 1:1 / 4:5 / 16:9.
-- **Altyazı**: cihazda otomatik altyazı, stil galerisi, konuşulan kelime vurgusu, transkript
-  düzenleyici, SRT / VTT.
-- **Ses**: gürültü / rüzgâr / yankı onarımı, bas-orta-tiz eşitleyici, sıkıştırıcı, sınırlayıcı,
-  sosyal medya ses seviyesi, ritme göre kesme, seslendirme.
-
-### ✨ Hareketli başlıklar
-
-![Hareketli başlıklar](docs/screenshots/tr/motion-titles.png)
-
-Animasyonlu alt bant, başlık kartı, logo açılışı, ritimli yazı ve sosyal medya şablonları —
-metnini yaz, rengini seç, videonun üstüne yerleştir. Açık kaynak
-[EffectCraft](https://github.com/storytold/effectcraft) motoruyla çizilir. Lottie (`.json`)
-animasyonları da eklenir.
+- **Yakınlaştır ve takip et**: videonun bir yerine yakınlaş; kutuyu bir şeyin üstüne koyup
+  "Nesneyi takip et"e basınca yakınlaştırma o şeyi izler.
+- **Yazı, müzik, geçişler, filtreler ve renk**: birkaç basit ve anlaşılır seçenek.
+- **Dikey video**: yüz takibiyle kırpma ve kamera + oyun düzenleri; tek projeden
+  9:16 / 1:1 / 4:5 / 16:9.
+- **Bulanıklaştır**: yüzleri ya da gizli bilgileri kapat.
 
 ### 🔴 Ekran kaydı ve geriye dönük kayıt
 
@@ -112,7 +103,7 @@ taşınır.
 
 ## Gizlilik
 
-Telemetri ve hesap yok. Düzenleme, kayıt ve altyazı bilgisayarında çalışır; dosyaların hiçbir
+Telemetri ve hesap yok. Düzenleme ve kayıt bilgisayarında çalışır; dosyaların hiçbir
 yere yüklenmez. DownKit internete yalnızca yapıştırdığın linkleri indirmek, araçlarını resmi
 sayfalarından almak ve GitHub'da yeni sürüm olup olmadığına bakmak için bağlanır.
 
