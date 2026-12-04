@@ -393,7 +393,9 @@
     "captionsNoAudio": "Bu bölümün sesi okunamadı (videoda ses olmayabilir).",
     "captionsFailed": "Konuşma yazıya dökülemedi.",
     "captionsCanceled": "Altyazı iptal edildi.",
-    "encoderUnavailable": "Seçilen kodlayıcı bu bilgisayarda açılamadı. Kayıt ayarlarında \"Otomatik\"i seç ya da ekran kartı sürücünü güncelle."
+    "encoderUnavailable": "Seçilen kodlayıcı bu bilgisayarda açılamadı. Kayıt ayarlarında \"Otomatik\"i seç ya da ekran kartı sürücünü güncelle.",
+    "updateFailed": "Güncelleme indirilemedi. İnternet bağlantını kontrol et ya da sürüm sayfasından indir.",
+    "updateManual": "Bu kopya kendiliğinden güncellenemiyor; sürüm sayfasından indir."
   },
   "sidebar": {
     "madeBy": "Yapımcı",
@@ -439,20 +441,25 @@
   },
   "update": {
     "available": "Yeni sürüm: v{{version}}",
-    "download": "v{{version}} indir",
+    "download": "Güncelle (v{{version}})",
     "checkNow": "Denetle",
     "checking": "Denetleniyor...",
     "upToDate": "Güncel (v{{version}})",
     "failed": "Denetlenemedi. İnternet bağlantını kontrol et.",
-    "clickHint": "Güncelleme hakkında sorulur; kendiliğinden bir şey indirilmez.",
+    "clickHint": "Güncelleme penceresini açar; sen onaylamadan hiçbir şey kurulmaz.",
     "askTitle": "Güncelleme geldi",
-    "askBody": "v{{version}} sürümü yayınlandı. Güncellemek ister misin?",
-    "yes": "Evet",
-    "no": "Hayır",
-    "confirmTitle": "Emin misin?",
-    "confirmBody": "Yanlışlıkla tıklamadığından emin olmak için bir kez daha soruyorum. Onaylarsan indirme sayfası tarayıcıda açılır; indirip kurmak sana kalır.",
-    "confirmYes": "Evet, indirme sayfasını aç",
-    "cancel": "Vazgeç"
+    "askBodyAuto": "v{{version}} sürümü yayınlandı. \"Şimdi güncelle\"ye basarsan indirilip doğrulanır, DownKit kapanıp yeni sürümle yeniden açılır. Kayıt sürüyorsa önce kaydedilir.",
+    "askBodyManual": "v{{version}} sürümü yayınlandı. Bu kopya kendiliğinden güncellenemiyor (bulunduğu klasöre yazılamıyor); sürüm sayfasından indirebilirsin.",
+    "installNow": "Şimdi güncelle",
+    "openPage": "Sürüm sayfasını aç",
+    "later": "Sonra",
+    "retry": "Yeniden dene",
+    "installingTitle": "v{{version}} indiriliyor",
+    "installingBody": "İndirme bitince DownKit kapanır, güncellenir ve kendiliğinden yeniden açılır.",
+    "preparing": "Hazırlanıyor…",
+    "restarting": "Doğrulandı, yeniden başlatılıyor…",
+    "installFailedTitle": "Güncelleme yapılamadı",
+    "installFailed": "Güncelleme indirilemedi. İnternet bağlantını kontrol et ya da sürüm sayfasından indir."
   },
   "common": {
     "cancel": "Vazgeç",
@@ -1486,7 +1493,8 @@
     "name": {
       "ffmpeg": "FFmpeg",
       "whisper": "Altyazı motoru",
-      "whisperModel": "Altyazı dil modeli"
+      "whisperModel": "Altyazı dil modeli",
+      "update": "Güncelleme"
     }
   },
   "report": {

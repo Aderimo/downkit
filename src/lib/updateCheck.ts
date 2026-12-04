@@ -1,29 +1,56 @@
 import { create } from "zustand";
-import { getAppVersion } from "./tauri-api";
+import { getAppVersion, installUpdate, updateKind } from "./tauri-api";
+import { localizeError } from "./errors";
 import { getSettings } from "./appSettings";
 import { LATEST_RELEASE_API, REPO_URL } from "./links";
 
-// Yeni sürüm denetimi. Program kendiliğinden güncelleme KURMAZ: yeni sürüm
-// bulununca durum çubuğunda haber verilir; kullanıcı isterse (üst üste iki
-// onayla) sürümün GitHub sayfası tarayıcıda açılır, indirip kurmak ona kalır.
+// Yeni sürüm denetimi. Yeni sürüm bulununca durum çubuğunda haber verilir;
+// kullanıcı "Şimdi güncelle"ye basarsa yeni sürüm indirilip doğrulanır ve program
+// kapanıp güncellenmiş olarak yeniden açılır. İsteyen sürüm sayfasını açıp elle
+// indirebilir. Kendiliğinden (sormadan) hiçbir şey kurulmaz.
 // Son sürüm GitHub'dan okunur (taslak ve ön sürümler sayılmaz).
 
 export interface UpdateInfo {
   version: string;
   url: string;
+  /** Sürüm notları (GitHub sürüm açıklaması; düz metne çevrilmiş, kısaltılmış). */
+  notes?: string;
+}
+
+/** GitHub sürüm açıklamasını (Markdown) pencerede okunacak düz metne çevirir. */
+export function plainNotes(body: unknown): string | undefined {
+  if (typeof body !== "string") return undefined;
+  const text = body
+    .replace(/\r/g, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^#{1,6}[ \t]*/gm, "")
+    .replace(/\*\*|__|`/g, "")
+    .replace(/^[ \t]*[-*][ \t]+/gm, "• ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (!text) return undefined;
+  return text.length > 1500 ? `${text.slice(0, 1500).trimEnd()}…` : text;
 }
 
 type UpdateStatus = "idle" | "checking" | "upToDate" | "available" | "error";
 
-/** Onay penceresinin adımı: sor → emin misin → (onayda sayfa açılır). */
-export type UpdateDialogStep = "ask" | "confirm";
+/** Güncelleme penceresinin adımı: sor → (indiriliyor) → hata. */
+export type UpdateDialogStep = "ask" | "installing" | "error";
+
+export type UpdateKind = "installed" | "portable" | "manual";
 
 interface UpdateState {
   status: UpdateStatus;
   latest: UpdateInfo | null;
   /** Onay penceresi bu adımla açık; null: kapalı. */
   dialog: UpdateDialogStep | null;
+  /** Bu kopya kendiliğinden güncellenebilir mi (pencere açılınca öğrenilir). */
+  kind: UpdateKind | null;
+  /** Güncelleme hatası (pencerede gösterilir). */
+  installError: string | null;
   check: () => Promise<void>;
+  install: () => Promise<void>;
   openDialog: () => void;
   setDialog: (step: UpdateDialogStep | null) => void;
 }
@@ -56,13 +83,27 @@ export function parseLatest(raw: unknown): UpdateInfo | null {
     typeof r.html_url === "string" && r.html_url.startsWith(`${REPO_URL}/releases/`)
       ? r.html_url
       : `${REPO_URL}/releases/latest`;
-  return { version: r.tag_name.replace(/^v/i, ""), url: page };
+  const notes = plainNotes(r.body);
+  return { version: r.tag_name.replace(/^v/i, ""), url: page, ...(notes ? { notes } : {}) };
 }
 
 export const useUpdateStore = create<UpdateState>((set) => ({
   status: "idle",
   latest: null,
   dialog: null,
+  kind: null,
+  installError: null,
+  install: async () => {
+    const latest = useUpdateStore.getState().latest;
+    if (!latest) return;
+    set({ dialog: "installing", installError: null });
+    try {
+      // Başarılıysa program kapanır; buraya dönülmez.
+      await installUpdate(latest.version);
+    } catch (err) {
+      set({ dialog: "error", installError: localizeError(err, "update.installFailed").message });
+    }
+  },
   check: async () => {
     set({ status: "checking" });
     try {
@@ -102,7 +143,11 @@ export const useUpdateStore = create<UpdateState>((set) => ({
   },
   openDialog: () => {
     // Yalnızca bulunmuş bir sürüm varken açılır.
-    if (useUpdateStore.getState().latest) set({ dialog: "ask" });
+    if (!useUpdateStore.getState().latest) return;
+    set({ dialog: "ask", installError: null });
+    updateKind()
+      .then((kind) => set({ kind }))
+      .catch(() => set({ kind: "manual" }));
   },
   setDialog: (dialog) => set({ dialog }),
 }));

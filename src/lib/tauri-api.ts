@@ -630,10 +630,20 @@ export async function onFileDrop(
 }
 
 export interface ToolDownloadPayload {
-  tool: "yt-dlp" | "ffmpeg" | "deno" | "whisper" | "whisperModel";
+  tool: "yt-dlp" | "ffmpeg" | "deno" | "whisper" | "whisperModel" | "update";
   downloaded: number;
   total: number | null;
   state: "downloading" | "done" | "failed";
+}
+
+/** Bu kopya nasıl güncellenir: kurulu, kurulumsuz ya da elle (sürüm sayfası). */
+export function updateKind(): Promise<"installed" | "portable" | "manual"> {
+  return invoke("app_update_kind");
+}
+
+/** Yeni sürümü indirip doğrular; başarılıysa program kapanır, kurulup yeniden açılır. */
+export function installUpdate(version: string): Promise<void> {
+  return invoke("app_update_install", { version });
 }
 
 /** FFmpeg'i arka planda hazırlar; zaten varsa hiçbir şey indirmez. */

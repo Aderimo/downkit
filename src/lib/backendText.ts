@@ -196,6 +196,8 @@ export const BACKEND_TEXT_EN: Record<string, string> = {
   "Yalnızca .srt, .vtt, .json ve .cube dosyaları açılabilir.":
     "Only .srt, .vtt, .json and .cube files can be opened.",
   "Takip yapılamadı.": "Couldn't track.",
+  "Güncelleme bulunamadı.": "Update not found.",
+  "Güncelleme kurulamadı.": "Couldn't install the update.",
 };
 
 /** Arayüz İngilizceyse arka ucun Türkçe mesajını çevirir. */

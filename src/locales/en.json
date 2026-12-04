@@ -398,7 +398,9 @@
     "captionsNoAudio": "This part's audio couldn't be read (the video may have no sound).",
     "captionsFailed": "Speech couldn't be transcribed.",
     "captionsCanceled": "Captions canceled.",
-    "encoderUnavailable": "The chosen encoder couldn't be opened on this computer. Choose \"Automatic\" in the recording settings or update your graphics driver."
+    "encoderUnavailable": "The chosen encoder couldn't be opened on this computer. Choose \"Automatic\" in the recording settings or update your graphics driver.",
+    "updateFailed": "Couldn't download the update. Check your internet connection or download it from the release page.",
+    "updateManual": "This copy can't update itself; download it from the release page."
   },
   "sidebar": {
     "madeBy": "Made by",
@@ -444,20 +446,25 @@
   },
   "update": {
     "available": "New version: v{{version}}",
-    "download": "Get v{{version}}",
+    "download": "Update (v{{version}})",
     "checkNow": "Check",
     "checking": "Checking...",
     "upToDate": "Up to date (v{{version}})",
     "failed": "Couldn't check. Check your internet connection.",
-    "clickHint": "You'll be asked about the update first; nothing downloads by itself.",
+    "clickHint": "Opens the update window; nothing is installed until you confirm.",
     "askTitle": "Update available",
-    "askBody": "Version v{{version}} is out. Do you want to update?",
-    "yes": "Yes",
-    "no": "No",
-    "confirmTitle": "Are you sure?",
-    "confirmBody": "Asking once more in case you clicked by accident. If you confirm, the download page opens in your browser; downloading and installing is up to you.",
-    "confirmYes": "Yes, open the download page",
-    "cancel": "Cancel"
+    "askBodyAuto": "Version v{{version}} is out. Press \"Update now\" to download and verify it; DownKit closes and reopens with the new version. A running recording is saved first.",
+    "askBodyManual": "Version v{{version}} is out. This copy can't update itself (its folder isn't writable); you can download it from the release page.",
+    "installNow": "Update now",
+    "openPage": "Open release page",
+    "later": "Later",
+    "retry": "Try again",
+    "installingTitle": "Downloading v{{version}}",
+    "installingBody": "When the download finishes, DownKit closes, updates and reopens on its own.",
+    "preparing": "Preparing…",
+    "restarting": "Verified, restarting…",
+    "installFailedTitle": "Couldn't update",
+    "installFailed": "Couldn't download the update. Check your internet connection or download it from the release page."
   },
   "common": {
     "cancel": "Cancel",
@@ -1491,7 +1498,8 @@
     "name": {
       "ffmpeg": "FFmpeg",
       "whisper": "Caption engine",
-      "whisperModel": "Caption language model"
+      "whisperModel": "Caption language model",
+      "update": "Update"
     }
   },
   "report": {

@@ -26,6 +26,7 @@ mod theme_bg;
 mod tool_download;
 mod tray;
 mod types;
+mod updater;
 mod window_state;
 mod ytdlp;
 
@@ -197,6 +198,8 @@ pub fn run() {
             prefs::prefs_load,
             prefs::prefs_save,
             app_signature,
+            updater::app_update_kind,
+            updater::app_update_install,
             applog::log_write,
             applog::log_tail,
             applog::open_log_dir,
