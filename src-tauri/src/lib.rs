@@ -186,6 +186,7 @@ pub fn run() {
             commands::audio_tools::audio_beats,
             commands::audio_file::audio_file_write,
             commands::face::editor_face_track,
+            commands::track::editor_track_box,
             commands::edit::editor_cover,
             commands::project::project_save,
             commands::project::project_read,

@@ -20,6 +20,54 @@ export interface ZoomSpan {
   outMs: number;
   /** Kaydır & yakınlaştır: bekleme boyunca bölge buradan bu bölgeye kayar (yoksa sabit). */
   pan?: ZoomRegion;
+  /** Takip: işaretlenen nesnenin yolu [kaynak saniyesi, merkez x, merkez y] (0–1).
+   * Varsa bekleme boyunca bölge bu yolu izler (kaydırmanın yerine geçer). */
+  follow?: [number, number, number][];
+}
+
+/** Anahtar karelerin sığması için takip yolundan en çok bu kadar nokta kullanılır. */
+export const FOLLOW_POINTS = 24;
+
+/** Takip yolunda `t` anındaki merkez (aradaki noktalar doğrusal). */
+export function followAt(path: readonly [number, number, number][], t: number): [number, number] {
+  if (path.length === 0) return [0.5, 0.5];
+  if (t <= path[0][0]) return [path[0][1], path[0][2]];
+  for (let i = 1; i < path.length; i++) {
+    const [t1, x1, y1] = path[i];
+    if (t <= t1) {
+      const [t0, x0, y0] = path[i - 1];
+      const k = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
+      return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k];
+    }
+  }
+  const last = path[path.length - 1];
+  return [last[1], last[2]];
+}
+
+/** Yolu `from`–`to` aralığında eşit aralıklı en çok `count` noktaya indirir. */
+export function sampleFollow(
+  path: readonly [number, number, number][],
+  from: number,
+  to: number,
+  count = FOLLOW_POINTS,
+): [number, number, number][] {
+  if (to - from < 1e-4) return [[from, ...followAt(path, from)]];
+  const n = Math.max(2, count);
+  return Array.from({ length: n }, (_, i) => {
+    const t = from + ((to - from) * i) / (n - 1);
+    return [t, ...followAt(path, t)] as [number, number, number];
+  });
+}
+
+function parseFollow(v: unknown): [number, number, number][] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.filter(
+    (p): p is [number, number, number] =>
+      Array.isArray(p) &&
+      p.length === 3 &&
+      p.every((n) => typeof n === "number" && Number.isFinite(n)),
+  );
+  return out.length >= 2 ? out.slice(0, 5000) : undefined;
 }
 
 export interface ZoomRegion {
@@ -60,6 +108,7 @@ export function clampZoom(z: ZoomSpan): ZoomSpan {
   };
   if (z.pan) out.pan = clampRegion(z.pan);
   else delete out.pan;
+  if (!z.follow || z.follow.length < 2) delete out.follow;
   return out;
 }
 
@@ -130,8 +179,31 @@ export function zoomTransform(
       );
     };
     push(scale, from.s, to.s);
-    push(x, from.tx, to.tx);
-    push(y, from.ty, to.ty);
+    if (z.follow && ob - ia > 1e-4) {
+      // Takip: bölge bekleme boyunca nesnenin yolunu izler (konum anahtar kareleri).
+      const points = sampleFollow(z.follow, ia, ob).map(([t, cx, cy]) => ({
+        t,
+        f: frame(clampRegion({ x: cx, y: cy, size: z.size })),
+      }));
+      for (const [list, key] of [
+        [x, "tx"],
+        [y, "ty"],
+      ] as const) {
+        if (list.length > 0 && list[list.length - 1].t >= a - 1e-4) list.pop();
+        list.push(
+          { t: a, v: 0, ease: "ease" },
+          ...points.map((p, i) => ({
+            t: p.t,
+            v: p.f[key],
+            ...(i === points.length - 1 ? { ease: "ease" as const } : {}),
+          })),
+          { t: z.end, v: 0 },
+        );
+      }
+    } else {
+      push(x, from.tx, to.tx);
+      push(y, from.ty, to.ty);
+    }
     // Bekleme yoksa (yaklaş-uzaklaş) tepe noktasından geri dönüş de yumuşak.
     if (ob - ia <= 1e-4) {
       for (const list of [scale, x, y]) list[list.length - 2].ease = "ease";
@@ -202,6 +274,7 @@ export function parseZooms(raw: unknown): ZoomSpan[] | undefined {
         inMs: isNum(r.inMs) ? r.inMs : 300,
         outMs: isNum(r.outMs) ? r.outMs : 300,
         ...(parseRegion(r.pan) ? { pan: parseRegion(r.pan)! } : {}),
+        ...(parseFollow(r.follow) ? { follow: parseFollow(r.follow)! } : {}),
       }),
     ];
   });

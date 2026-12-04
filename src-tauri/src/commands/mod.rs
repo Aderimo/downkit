@@ -17,3 +17,4 @@ pub mod settings;
 pub mod share;
 pub mod silence;
 pub mod textfile;
+pub mod track;

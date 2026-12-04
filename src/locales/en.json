@@ -2714,7 +2714,14 @@
     "outMs": "Zoom-out time",
     "instant": "Instant",
     "band": "Zoom {{n}}×: drag, or drag an edge to resize",
-    "cantAdd": "Couldn't add a zoom here: move the playhead over a clip (at least half a second before its end)."
+    "cantAdd": "Couldn't add a zoom here: move the playhead over a clip (at least half a second before its end).",
+    "follow": "Follow object",
+    "followAgain": "Follow again",
+    "following": "Following…",
+    "unfollow": "Stop following",
+    "followHint": "Put the box over what you want to follow, then press this button: the zoom will follow it as it moves.",
+    "followDone": "Tracking ready: the zoom follows the object.",
+    "followFailed": "Couldn't track. Put the box over something distinct and try again."
   },
   "effectLane": {
     "title": "Effects",

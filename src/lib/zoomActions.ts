@@ -1,3 +1,4 @@
+import { trackBox } from "./tauri-api";
 import { create } from "zustand";
 import { newClipId, useEditorStore } from "../store/editorStore";
 import { usePlayerStore } from "../store/playerStore";
@@ -178,4 +179,61 @@ export function zoomOnTimeline(
     start: clip.start + (a - clip.srcStart) / clip.speed,
     end: clip.start + (b - clip.srcStart) / clip.speed,
   };
+}
+
+/** Yakınlaştırmanın bölgesindeki nesneyi takip eder: bölge, bekleme boyunca
+ * nesnenin yolunu izler. Başarılıysa true; yerel olmayan kaynakta ya da hata
+ * olursa hata metni fırlatır. */
+export async function followZoom(clipId: string, zoomId: string): Promise<void> {
+  const s = editor();
+  const clip = s.clips.find((c) => c.id === clipId);
+  const zoom = clip?.zooms?.find((z) => z.id === zoomId);
+  if (!clip || !zoom) return;
+  const entry = s.sources.find((e) => e.id === clip.sourceId) ?? s.sources[0];
+  const info = entry?.source.info;
+  if (!entry || !info?.width || !info.height) throw new Error("source");
+  const path = await trackBox(
+    entry.source.path,
+    zoom.start,
+    zoom.end,
+    { x: zoom.x, y: zoom.y, size: zoom.size },
+    info.width,
+    info.height,
+  );
+  const { pan: _pan, ...rest } = zoom;
+  void _pan;
+  // Takip kaydırmanın yerine geçer.
+  editor().apply((clips) =>
+    clips.map((c) =>
+      c.id !== clipId
+        ? c
+        : {
+            ...c,
+            zooms: (c.zooms ?? []).map((z) =>
+              z.id === zoomId ? clampZoom({ ...rest, follow: path }) : z,
+            ),
+          },
+    ),
+  );
+  refreshPlayback();
+}
+
+/** Takibi kaldırır (bölge yeniden sabit). */
+export function unfollowZoom(clipId: string, zoomId: string) {
+  editor().apply((clips) =>
+    clips.map((c) =>
+      c.id !== clipId
+        ? c
+        : {
+            ...c,
+            zooms: (c.zooms ?? []).map((z) => {
+              if (z.id !== zoomId) return z;
+              const { follow: _f, ...rest } = z;
+              void _f;
+              return rest;
+            }),
+          },
+    ),
+  );
+  refreshPlayback();
 }

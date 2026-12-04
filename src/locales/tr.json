@@ -2709,7 +2709,14 @@
     "outMs": "Geri açılma süresi",
     "instant": "Anında",
     "band": "Yakınlaştırma {{n}}×: sürükle ya da kenarından uzat",
-    "cantAdd": "Buraya yakınlaştırma eklenemedi: oynatma çizgisini bir klibin üstüne getir (klibin sonuna en az yarım saniye olmalı)."
+    "cantAdd": "Buraya yakınlaştırma eklenemedi: oynatma çizgisini bir klibin üstüne getir (klibin sonuna en az yarım saniye olmalı).",
+    "follow": "Nesneyi takip et",
+    "followAgain": "Yeniden takip et",
+    "following": "Takip ediliyor…",
+    "unfollow": "Takibi kaldır",
+    "followHint": "Kutuyu takip edilecek şeyin üstüne koy, sonra bu düğmeye bas: yakınlaştırma o şey hareket ettikçe onu izler.",
+    "followDone": "Takip hazır: yakınlaştırma nesneyi izliyor.",
+    "followFailed": "Takip yapılamadı. Kutuyu belirgin bir şeyin üstüne koyup yeniden dene."
   },
   "effectLane": {
     "title": "Efektler",

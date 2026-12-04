@@ -313,6 +313,18 @@ export function detectFaces(
   return invoke("editor_face_track", { path, ranges, width, height });
 }
 
+/** İşaretlenen bölgeyi takip eder: [kaynak saniyesi, merkez x, merkez y] (0–1). */
+export function trackBox(
+  path: string,
+  start: number,
+  end: number,
+  region: { x: number; y: number; size: number },
+  width: number,
+  height: number,
+): Promise<[number, number, number][]> {
+  return invoke("editor_track_box", { path, start, end, ...region, width, height });
+}
+
 /** Yüz takibinin ilerlemesi. */
 export function onFaceProgress(
   handler: (done: number, total: number) => void,

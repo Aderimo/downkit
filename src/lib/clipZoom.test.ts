@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   clampZoom,
+  followAt,
+  sampleFollow,
   defaultPan,
   newZoom,
   orderedZooms,
@@ -127,5 +129,40 @@ describe("zoom spans", () => {
     const p = defaultPan({ x: 0.9, y: 0.5, size: 0.6 });
     expect(p.x - p.size / 2).toBeGreaterThanOrEqual(0);
     expect(p.x + p.size / 2).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("takip eden yakınlaştırma", () => {
+  it("yol aralıkta örneklenir ve konum anahtar kareleri yolu izler", () => {
+    const path: [number, number, number][] = [
+      [0, 0.3, 0.5],
+      [10, 0.7, 0.5],
+    ];
+    expect(followAt(path, 5)).toEqual([0.5, 0.5]);
+    expect(sampleFollow(path, 0, 10, 3).map((p) => p[1])).toEqual([0.3, 0.5, 0.7]);
+    const z = { ...newZoom("z", 0, 10), size: 0.5, inMs: 0, outMs: 0, follow: path };
+    const tr = zoomTransform([z], 1)!;
+    const xs = tr.keys!.x!.map((k) => k.v);
+    // Sola yakın nesnede görüntü sağa, sağa yakında sola kayar.
+    expect(xs[1]).toBeGreaterThan(0);
+    expect(xs[xs.length - 2]).toBeLessThan(0);
+    expect(tr.keys!.x!.length).toBeGreaterThan(10);
+  });
+
+  it("takip yolu kayıttan okunur, bozuk yol atılır", () => {
+    const ok = parseZooms([
+      {
+        id: "a",
+        start: 0,
+        end: 2,
+        follow: [
+          [0, 0.5, 0.5],
+          [1, 0.6, 0.5],
+        ],
+      },
+    ]);
+    expect(ok?.[0].follow).toHaveLength(2);
+    const bad = parseZooms([{ id: "a", start: 0, end: 2, follow: [[0, "x", 1]] }]);
+    expect(bad?.[0].follow).toBeUndefined();
   });
 });

@@ -91,7 +91,9 @@ pub enum Prop {
 }
 
 /// Bir özellikte en fazla bu kadar anahtar kare (ifade kısa kalsın).
-const MAX_KEYS: usize = 64;
+/// Takip eden yakınlaştırmada konum her yakınlaştırma için ~24 kare taşır;
+/// birkaç takipli yakınlaştırma sığsın diye 128.
+const MAX_KEYS: usize = 128;
 
 impl Prop {
     fn limits(self) -> (f64, f64, f64) {

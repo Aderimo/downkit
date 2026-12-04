@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { Crosshair, Loader2 } from "lucide-react";
+import { followZoom, unfollowZoom } from "../../lib/zoomActions";
+import type { ZoomSpan } from "../../lib/clipZoom";
 import { showEditorToast } from "../../lib/editorToast";
 import { useTranslation } from "react-i18next";
 import { MoveRight, Trash2, Zap, ZoomIn } from "lucide-react";
@@ -21,6 +25,54 @@ import { formatTimecode } from "../../lib/timeline";
 const RAMPS = [0, 200, 500, 1000];
 
 /** Klibin zamanlı yakınlaştırmaları: ekle, seç, süreleri ve yakınlığı ayarla. */
+/** "Nesneyi takip et": kutunun içindeki nesne hareket ettikçe yakınlaştırma onu izler. */
+function FollowRow({ clipId, zoom }: { clipId: string; zoom: ZoomSpan }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const following = (zoom.follow?.length ?? 0) > 1;
+  async function follow() {
+    setBusy(true);
+    try {
+      await followZoom(clipId, zoom.id);
+      showEditorToast(t("zoom.followDone"));
+    } catch {
+      showEditorToast(t("zoom.followFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void follow()}
+          title={t("zoom.followHint")}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-bold disabled:opacity-60 ${
+            following
+              ? "border border-[#a855f7] bg-[#a855f7]/20 text-white"
+              : "bg-[#a855f7] text-white"
+          }`}
+        >
+          {busy ? <Loader2 size={13} className="animate-spin" /> : <Crosshair size={13} />}
+          {busy ? t("zoom.following") : following ? t("zoom.followAgain") : t("zoom.follow")}
+        </button>
+        {following ? (
+          <button
+            type="button"
+            onClick={() => unfollowZoom(clipId, zoom.id)}
+            className="rounded-lg border border-[var(--dk-border)] px-2 py-1.5 text-[11px] hover:border-[var(--dk-error)]"
+          >
+            {t("zoom.unfollow")}
+          </button>
+        ) : null}
+      </div>
+      <p className="text-[10px] text-[var(--dk-text-muted)]">{t("zoom.followHint")}</p>
+    </div>
+  );
+}
+
 export function ZoomSection({ clip }: { clip: SeqClip }) {
   const { t } = useTranslation();
   const selected = useZoomUi((s) => s.selected);
@@ -99,6 +151,7 @@ export function ZoomSection({ clip }: { clip: SeqClip }) {
       ) : null}
       {active && place ? (
         <div className="space-y-1.5 rounded-lg border border-[#a855f7]/50 p-2" data-zoom-editor>
+          <FollowRow clipId={clip.id} zoom={active} />
           <label className="grid grid-cols-[5rem_1fr_3rem] items-center gap-1.5 text-[11px]">
             <span className="text-[var(--dk-text-muted)]">{t("zoom.amount")}</span>
             <input
