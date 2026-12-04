@@ -35,3 +35,6 @@ scripts/tips/raw/
 # paketle.bat kokte birakir (GitHub Releases ile dagitilir)
 /DownKit.exe
 /DownKit-Kurulum.exe
+
+# Tanıtım videosu çalışma klasörü (büyük dosyalar)
+/tanitim/

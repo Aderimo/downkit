@@ -25,7 +25,7 @@
     "clear": "Temizle",
     "views": "{{views}} görüntülenme",
     "openInEditor": "Düzenleyicide aç",
-    "editorHint": "İndirmeden izle, sahneleri kes, yalnızca onları indir."
+    "editorHint": "Videoyu indirir ve düzenleyicide açar: kes, yazı ve müzik ekle."
   },
   "options": {
     "format": "Format",
@@ -1433,7 +1433,7 @@
       },
       "media": {
         "title": "Video bilgileri",
-        "body": "Başlık, kanal, süre ve çözünürlük burada. <b>Düzenleyicide aç</b> ile videoyu indirmeden izleyip istediğin sahneleri kesebilir, yalnızca onları indirebilirsin.",
+        "body": "Başlık, kanal, süre ve çözünürlük burada. <b>Düzenleyicide aç</b> videoyu indirir ve düzenleyicide açar; orada kesip yazı ve müzik ekleyebilirsin.",
         "tip": "Küçük resme tıklamak da düzenleyiciyi açar."
       },
       "section": {

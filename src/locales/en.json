@@ -27,7 +27,7 @@
     "clear": "Clear",
     "views": "{{views}} views",
     "openInEditor": "Open in editor",
-    "editorHint": "Watch without downloading, cut scenes, download only those."
+    "editorHint": "Downloads the video and opens it in the editor: cut, add text and music."
   },
   "options": {
     "format": "Format",
@@ -1438,7 +1438,7 @@
       },
       "media": {
         "title": "Video details",
-        "body": "Title, channel, length and resolution. <b>Open in editor</b> lets you watch without downloading, cut the scenes you want and download only those.",
+        "body": "Title, channel, length and resolution. <b>Open in editor</b> downloads the video and opens it in the editor, where you can cut it and add text and music.",
         "tip": "Clicking the thumbnail opens the editor too."
       },
       "section": {
