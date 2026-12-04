@@ -172,8 +172,23 @@ fn valid_music(tracks: &[MusicTrack]) -> Vec<MusicTrack> {
             // dışa aktarımda sessizce atılıyor, video sessiz çıkıyordu.
             matches!(
                 ext.as_str(),
-                "mp3" | "m4a" | "aac" | "wav" | "flac" | "ogg" | "opus" | "wma"
-                    | "mp4" | "mkv" | "mov" | "webm" | "avi" | "m4v" | "ts" | "flv" | "wmv"
+                "mp3"
+                    | "m4a"
+                    | "aac"
+                    | "wav"
+                    | "flac"
+                    | "ogg"
+                    | "opus"
+                    | "wma"
+                    | "mp4"
+                    | "mkv"
+                    | "mov"
+                    | "webm"
+                    | "avi"
+                    | "m4v"
+                    | "ts"
+                    | "flv"
+                    | "wmv"
             ) && path.is_file()
                 && track.length.is_finite()
                 && track.length > 0.05
