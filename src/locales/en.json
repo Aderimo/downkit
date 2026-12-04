@@ -390,7 +390,8 @@
     "discordNetwork": "Couldn't reach Discord. Check your internet connection.",
     "captionsNoAudio": "This part's audio couldn't be read (the video may have no sound).",
     "captionsFailed": "Speech couldn't be transcribed.",
-    "captionsCanceled": "Captions canceled."
+    "captionsCanceled": "Captions canceled.",
+    "encoderUnavailable": "The chosen encoder couldn't be opened on this computer. Choose \"Automatic\" in the recording settings or update your graphics driver."
   },
   "sidebar": {
     "madeBy": "Made by",
@@ -1732,7 +1733,11 @@
     "noFrames": "No picture is coming in. The recorded window may be minimized or the screen locked; open the window.",
     "countdown": "Count down 3-2-1 before starting",
     "minimizeOnStart": "Minimize DownKit when recording starts",
-    "minimizeOnStartHint": "So DownKit itself doesn't end up in screen recordings."
+    "minimizeOnStartHint": "So DownKit itself doesn't end up in screen recordings.",
+    "screenMissing": "The chosen screen isn't connected anymore. Pick another screen in the recording settings.",
+    "lowDisk": "The disk is running out of space. If it fills up, recording stops and is saved automatically.",
+    "cpuHint": "This computer records with the processor. If the game or recording stutters, use lighter settings.",
+    "cpuHintApply": "Use 30 fps · 1080p"
   },
   "themes": {
     "midnight": {

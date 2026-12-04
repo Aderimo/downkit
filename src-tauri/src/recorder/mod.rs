@@ -102,6 +102,9 @@ struct Replay {
     options: CaptureOptions,
     encoder: Encoder,
     restarts: u32,
+    /// Bu sürecin başladığı an: uzun süre sorunsuz çalıştıysa yeniden başlatma
+    /// sayacı sıfırlanır (eskiden oturum boyunca 5 düşüşten sonra hiç açılmıyordu).
+    started_at: std::time::Instant,
     /// Son kaydın alt sınırı (akış saniyesi) ve alındığı an: arabellek oradan
     /// yeniden sayılır.
     floor: f64,
@@ -241,6 +244,8 @@ struct RecordingStatus {
     has_audio: bool,
     /// Birkaç saniyedir hiç kare gelmedi (pencere simge durumunda, ekran kilitli…).
     stalled: bool,
+    /// Kayıt diskinde yer azaldı.
+    low_disk: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -265,7 +270,7 @@ fn state(app: &AppHandle) -> &Mutex<Recorder> {
 }
 
 fn err(message: &str, detail: impl Into<Option<String>>) -> AppError {
-    AppError::coded("recorderFailed", message, detail.into())
+    AppError::new(message, detail.into())
 }
 
 #[tauri::command]
@@ -566,7 +571,7 @@ async fn fail_fast(pipeline: Pipeline) -> Result<Pipeline, AppError> {
             return Err(err("Kayıt başlatılamadı.", detail));
         }
         let started = {
-            let p = pipeline.progress.lock().unwrap();
+            let p = pipeline.progress.lock().unwrap_or_else(|e| e.into_inner());
             p.seconds > 0.0 || p.bytes > 0
         };
         if started {
@@ -638,6 +643,13 @@ pub async fn recorder_start(
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|e| err("Kayıt klasörü oluşturulamadı.", e.to_string()))?;
+    if free_bytes(&dir).is_some_and(|free| free < MIN_FREE_TO_START) {
+        return Err(AppError::coded(
+            "diskFull",
+            "Kayıt klasörünün olduğu diskte yer kalmadı. Yer aç ya da başka bir klasör seç.",
+            None,
+        ));
+    }
     let stem = sanitize_name(&name);
     let mp4 = jobs::unique_output_path(&dir, &stem, "mp4");
     let mkv_stem = mp4
@@ -705,9 +717,45 @@ pub async fn recorder_start(
     Ok(EncoderInfo::of(encoder))
 }
 
+/// Diskteki boş yer (bayt); öğrenilemezse None.
+pub(crate) fn free_bytes(path: &Path) -> Option<u64> {
+    use windows::core::HSTRING;
+    use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    // Klasör henüz yoksa var olan ilk üst klasöre bakılır.
+    let existing = path.ancestors().find(|p| p.exists())?;
+    let mut free = 0u64;
+    // SAFETY: çıktı işaretçisi geçerli bir u64'ü gösterir.
+    unsafe {
+        GetDiskFreeSpaceExW(
+            &HSTRING::from(existing.as_os_str()),
+            Some(&mut free),
+            None,
+            None,
+        )
+    }
+    .ok()?;
+    Some(free)
+}
+
+/// Kayda başlamak için gereken en az boş yer.
+const MIN_FREE_TO_START: u64 = 300 * 1024 * 1024;
+/// Kayıt sürerken bunun altına inilirse kayıt durdurulup kaydedilir (disk dolup
+/// dosya bozulmasın).
+const MIN_FREE_WHILE_RECORDING: u64 = 150 * 1024 * 1024;
+/// Bunun altında kayıt kartında "disk dolmak üzere" uyarısı.
+const LOW_FREE: u64 = 2 * 1024 * 1024 * 1024;
+
 /// MKV'yi MP4'e aktarır; başarılıysa MKV silinir. Aktarılamazsa MKV kalır.
+/// Aktarma dosyayı bir kez daha yazar: yer yetmiyorsa MKV olduğu gibi bırakılır
+/// (oynatılabilir), yer azsa "hızlı başlatma" (ikinci yazım) atlanır.
 async fn finalize(ffmpeg_exe: &Path, mkv: &Path, mp4: &Path) -> PathBuf {
-    let args = args::remux_args(&mkv.to_string_lossy(), &mp4.to_string_lossy());
+    let size = tokio::fs::metadata(mkv).await.map(|m| m.len()).unwrap_or(0);
+    let free = free_bytes(mkv).unwrap_or(u64::MAX);
+    if free < size.saturating_add(64 * 1024 * 1024) {
+        return mkv.to_path_buf();
+    }
+    let faststart = free > size.saturating_mul(2).saturating_add(512 * 1024 * 1024);
+    let args = args::remux_args(&mkv.to_string_lossy(), &mp4.to_string_lossy(), faststart);
     match pipeline::run_ffmpeg(ffmpeg_exe, args).await {
         Ok(()) => {
             let _ = tokio::fs::remove_file(mkv).await;
@@ -742,7 +790,13 @@ pub async fn recorder_stop(app: AppHandle) -> Result<SavedRecording, AppError> {
         .recording
         .take()
         .ok_or_else(|| err("Kayıt yapılmıyor.", None::<String>))?;
-    let ffmpeg_dir = ffmpeg::binary::ensure_ffmpeg(&app).await?;
+    stop_and_save(&app, recording).await
+}
+
+/// Kaydı düzgün durdurur ve MP4'e aktarır. Önce FFmpeg durdurulur: eskiden
+/// FFmpeg dosyası sorunluysa (virüs programı karantinaya aldı) durdurma
+/// yapılmadan dönülüyor ve kayıt sonlandırılmadan öldürülüyordu.
+async fn stop_and_save(app: &AppHandle, recording: Recording) -> Result<SavedRecording, AppError> {
     let stopped = recording.pipeline.stop().await;
     let written = tokio::fs::metadata(&recording.mkv)
         .await
@@ -755,6 +809,23 @@ pub async fn recorder_stop(app: AppHandle) -> Result<SavedRecording, AppError> {
             stopped.err().filter(|t| !t.is_empty()),
         ));
     }
+    let ffmpeg_dir = match ffmpeg::binary::ensure_ffmpeg(app).await {
+        Ok(dir) => dir,
+        Err(_) => {
+            // Aktarılamasa da MKV oynatılabilir ve sonra Kayıtlarım'dan onarılabilir.
+            let result = SavedRecording {
+                path: recording.mkv.to_string_lossy().into_owned(),
+                kind: "recording",
+                seconds: 0.0,
+                bytes: tokio::fs::metadata(&recording.mkv)
+                    .await
+                    .map(|m| m.len())
+                    .unwrap_or(0),
+            };
+            let _ = app.emit("recorder-saved", result.clone());
+            return Ok(result);
+        }
+    };
     let path = finalize(
         &ffmpeg_dir.join("ffmpeg.exe"),
         &recording.mkv,
@@ -851,6 +922,7 @@ pub async fn replay_start(
         options,
         encoder,
         restarts: 0,
+        started_at: std::time::Instant::now(),
         floor: 0.0,
         saved_at: None,
     });
@@ -994,6 +1066,7 @@ async fn snapshot(s: &Recorder) -> Status {
             path: r.mp4.to_string_lossy().into_owned(),
             has_audio: r.has_audio,
             stalled: p.seconds <= 0.0 && r.started_at.elapsed() > Duration::from_secs(3),
+            low_disk: free_bytes(&r.mkv).is_some_and(|f| f < LOW_FREE),
         }
     });
     let replay = match &s.replay {
@@ -1086,8 +1159,16 @@ fn start_ticker(app: &AppHandle, s: &mut Recorder) {
             let crashed_recording;
             let crashed_replay;
             let status;
+            let disk_full;
             {
                 let mut s = state(&app).lock().await;
+                disk_full = if s.recording.as_ref().is_some_and(|r| {
+                    free_bytes(&r.mkv).is_some_and(|f| f < MIN_FREE_WHILE_RECORDING)
+                }) {
+                    s.recording.take()
+                } else {
+                    None
+                };
                 crashed_recording = if s
                     .recording
                     .as_ref()
@@ -1109,7 +1190,11 @@ fn start_ticker(app: &AppHandle, s: &mut Recorder) {
                 status = snapshot(&s).await;
                 if s.recording.is_none() && s.replay.is_none() && crashed_replay.is_none() {
                     s.ticker = false;
+                    drop(s);
                     let _ = app.emit("recorder-status", status);
+                    if let Some(recording) = disk_full {
+                        stop_for_full_disk(&app, recording).await;
+                    }
                     if let Some(recording) = crashed_recording {
                         recover_recording(&app, recording).await;
                     }
@@ -1117,6 +1202,9 @@ fn start_ticker(app: &AppHandle, s: &mut Recorder) {
                 }
             }
             let _ = app.emit("recorder-status", status);
+            if let Some(recording) = disk_full {
+                stop_for_full_disk(&app, recording).await;
+            }
             if let Some(recording) = crashed_recording {
                 recover_recording(&app, recording).await;
             }
@@ -1125,6 +1213,20 @@ fn start_ticker(app: &AppHandle, s: &mut Recorder) {
             }
         }
     });
+}
+
+/// Disk dolmak üzere: kayıt durdurulur ve o ana kadarki kısım kaydedilir.
+async fn stop_for_full_disk(app: &AppHandle, recording: Recording) {
+    let _ = app.emit(
+        "recorder-error",
+        RecorderError {
+            kind: "recording",
+            message: "Diskte yer kalmadığı için kayıt durduruldu; o ana kadarki kısım kaydedildi."
+                .into(),
+            detail: None,
+        },
+    );
+    let _ = stop_and_save(app, recording).await;
 }
 
 /// Kayıt süreci kendiliğinden bitti (ör. ekran çözünürlüğü değişti): o ana kadar
@@ -1165,7 +1267,12 @@ async fn recover_recording(app: &AppHandle, recording: Recording) {
 async fn restart_replay(app: &AppHandle, replay: Replay) {
     let detail = replay.pipeline.stderr_tail();
     replay.pipeline.dispose().await;
-    if replay.restarts >= MAX_REPLAY_RESTARTS {
+    let restarts = if replay.started_at.elapsed() > Duration::from_secs(120) {
+        0
+    } else {
+        replay.restarts
+    };
+    if restarts >= MAX_REPLAY_RESTARTS {
         give_up_replay(app, &replay.dir, detail).await;
         return;
     }
@@ -1191,7 +1298,8 @@ async fn restart_replay(app: &AppHandle, replay: Replay) {
             if s.replay.is_none() {
                 s.replay = Some(Replay {
                     pipeline,
-                    restarts: replay.restarts + 1,
+                    restarts: restarts + 1,
+                    started_at: std::time::Instant::now(),
                     // Yeni süreç yeni bir zaman çizgisi başlatır.
                     floor: 0.0,
                     saved_at: None,
@@ -1387,7 +1495,19 @@ pub async fn recording_repair(
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "kayit".into());
     let mp4 = jobs::unique_output_path(file.parent().unwrap_or(Path::new(&dir)), &stem, "mp4");
-    let result = finalize(&ffmpeg_dir.join("ffmpeg.exe"), &file, &mp4).await;
+    let result = if is_own_recording(&stem) {
+        finalize(&ffmpeg_dir.join("ffmpeg.exe"), &file, &mp4).await
+    } else {
+        // Kullanıcının kendi MKV'si: dönüştürülür ama asıl dosya silinmez.
+        let args = args::remux_args(&file.to_string_lossy(), &mp4.to_string_lossy(), true);
+        match pipeline::run_ffmpeg(&ffmpeg_dir.join("ffmpeg.exe"), args).await {
+            Ok(()) => mp4.clone(),
+            Err(_) => {
+                let _ = tokio::fs::remove_file(&mp4).await;
+                file.clone()
+            }
+        }
+    };
     if result == file {
         return Err(AppError::coded(
             "repairFailed",
@@ -1396,6 +1516,27 @@ pub async fn recording_repair(
         ));
     }
     Ok(result.to_string_lossy().into_owned())
+}
+
+/// Dosya adı DownKit'in kayıt adı mı: "<önek> 2026-12-04 21.05.33" (aynı ad
+/// varsa sonuna " (2)"). Yalnızca bunlar onarımdan sonra silinir.
+fn is_own_recording(stem: &str) -> bool {
+    let base = match stem.rfind(" (") {
+        Some(i) if stem.ends_with(')') => &stem[..i],
+        _ => stem,
+    };
+    let Some(stamp) = base.len().checked_sub(19).and_then(|i| base.get(i..)) else {
+        return false;
+    };
+    let b = stamp.as_bytes();
+    let digits = [0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18];
+    digits.iter().all(|&i| b[i].is_ascii_digit())
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && b[10] == b' '
+        && b[13] == b'.'
+        && b[16] == b'.'
+        && base.len() > 20
 }
 
 /// Varsayılan kayıt klasörü: Videolar\DownKit\<ad> (eski kurulumda Videolar\DownKit).
@@ -1527,6 +1668,15 @@ mod tests {
     #[test]
     fn kart_listesi_okunamazsa_hepsi_denenir() {
         assert_eq!(auto_order(&monitor(7), &[]).len(), Encoder::ALL.len());
+    }
+
+    #[test]
+    fn yalnizca_kendi_kayit_adlarimiz_taninir() {
+        assert!(is_own_recording("Kayıt 2026-12-04 21.05.33"));
+        assert!(is_own_recording("Recording 2026-12-04 21.05.33 (2)"));
+        assert!(!is_own_recording("tatil videom"));
+        assert!(!is_own_recording("2026-12-04 21.05.33"));
+        assert!(!is_own_recording("film (2)"));
     }
 
     #[test]

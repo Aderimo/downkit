@@ -147,6 +147,7 @@ pub fn run() {
             recorder::recorder_default_dir,
             hotkeys::hotkey_probe,
             hotkey_hook::hotkey_watch,
+            hotkey_hook::hotkey_altgr_down,
             hotkey_hook::hotkey_unwatch,
             hotkey_hook::hotkey_unwatch_all,
             snip::snip_start,

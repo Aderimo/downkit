@@ -378,7 +378,11 @@ fn stack_filter(monitors: &[MonitorRegion], video: &VideoOptions, encoder: Encod
         .map(|m| format!("{}_{}", m.x - left, m.y - top))
         .collect::<Vec<_>>()
         .join("|");
-    let mut tail = format!("{inputs}xstack=inputs={}:layout={layout}", monitors.len());
+    // fill: farklı boydaki ekranların arasında kalan boşluk siyah olsun (yoksa çöp/yeşil).
+    let mut tail = format!(
+        "{inputs}xstack=inputs={}:layout={layout}:fill=black",
+        monitors.len()
+    );
     // H.264 çift sayı ister; küçültme yoksa bile tek sayılı ekranlar yuvarlanır.
     match output_size(bbox, video.max_height) {
         Some((w, h)) => tail += &format!(",scale={w}:{h}:flags=bilinear"),
@@ -648,7 +652,8 @@ pub fn replay_args(
         wrap.saturating_sub(1).max(1).to_string(),
         "-reset_timestamps".into(),
         "1".into(),
-        format!("{dir}{sep}seg%04d.ts"),
+        // Kalıptaki yol printf gibi okunur: klasör adındaki % kaçışlanır.
+        format!("{}{sep}seg%04d.ts", dir.replace('%', "%%")),
     ]);
     args
 }
@@ -688,7 +693,14 @@ pub fn probe_args(target: &CaptureTarget, encoder: Encoder, download_frames: boo
 }
 
 /// MKV kaydı MP4'e aktarır (yeniden kodlamadan, saniyeler sürer).
-pub fn remux_args(input: &str, output: &str) -> Vec<String> {
+/// `faststart`: dizin dosyanın başına taşınır (internette hemen oynar) ama
+/// dosya ikinci kez yazılır; diskte yer azsa kapatılır.
+pub fn remux_args(input: &str, output: &str, faststart: bool) -> Vec<String> {
+    let movflags: &[&str] = if faststart {
+        &["-movflags", "+faststart"]
+    } else {
+        &[]
+    };
     [
         "-hide_banner",
         "-loglevel",
@@ -700,12 +712,12 @@ pub fn remux_args(input: &str, output: &str) -> Vec<String> {
         "0",
         "-c",
         "copy",
-        "-movflags",
-        "+faststart",
-        output,
     ]
-    .map(String::from)
-    .to_vec()
+    .iter()
+    .chain(movflags)
+    .chain([&output])
+    .map(|s| s.to_string())
+    .collect()
 }
 
 /// Anlık tekrar parçalarını tek MP4'te birleştirir.
@@ -953,7 +965,7 @@ mod tests {
         assert!(args.contains("gfxcapture=hmonitor=22:max_framerate=60"));
         assert!(args.contains("-map 2:a"));
         // İkinci ekran sağda ve 120 piksel yukarıda: dizilim konumu korunur.
-        assert!(args.contains("xstack=inputs=2:layout=0_120|1920_0"));
+        assert!(args.contains("xstack=inputs=2:layout=0_120|1920_0:fill=black"));
         assert!(args.contains("-map [vout]"));
         // Kareler belleğe iner ve H.264 için çift sayıya yuvarlanır.
         assert!(args.contains("hwdownload,format=bgra[v0]"));
@@ -986,10 +998,12 @@ mod tests {
         // 3840×1080 kaplayan kutu 1080p sınırını aşmaz: küçültme olmaz.
         let args =
             recording_args(&target, &video(Some(1080)), Encoder::X264, None, "k.mkv").join(" ");
-        assert!(args.contains("xstack=inputs=2:layout=0_0|1920_0,scale=trunc"));
+        assert!(args.contains("xstack=inputs=2:layout=0_0|1920_0:fill=black,scale=trunc"));
         let args =
             recording_args(&target, &video(Some(720)), Encoder::X264, None, "k.mkv").join(" ");
-        assert!(args.contains("xstack=inputs=2:layout=0_0|1920_0,scale=2560:720:flags=bilinear"));
+        assert!(args.contains(
+            "xstack=inputs=2:layout=0_0|1920_0:fill=black,scale=2560:720:flags=bilinear"
+        ));
         assert!(args.contains("format=yuv420p[vout]"));
     }
 

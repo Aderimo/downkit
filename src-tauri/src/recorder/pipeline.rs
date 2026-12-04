@@ -192,7 +192,7 @@ impl Pipeline {
                 let Some((key, value)) = line.trim().split_once('=') else {
                     continue;
                 };
-                let mut p = progress_task.lock().unwrap();
+                let mut p = progress_task.lock().unwrap_or_else(|e| e.into_inner());
                 match key {
                     "out_time_us" => {
                         if let Ok(us) = value.parse::<i64>() {
@@ -215,7 +215,10 @@ impl Pipeline {
             let mut reader = BufReader::new(stderr_pipe);
             let mut buf = Vec::new();
             while let Some(line) = jobs::read_line_lossy(&mut reader, &mut buf).await {
-                jobs::push_tail(&mut stderr_task.lock().unwrap(), &line);
+                jobs::push_tail(
+                    &mut stderr_task.lock().unwrap_or_else(|e| e.into_inner()),
+                    &line,
+                );
             }
         });
 
@@ -242,7 +245,7 @@ impl Pipeline {
                         _ = exited.wait_for(Option::is_some) => return,
                         _ = tokio::time::sleep(Duration::from_millis(250)) => {}
                     }
-                    let now = progress.lock().unwrap().seconds;
+                    let now = progress.lock().unwrap_or_else(|e| e.into_inner()).seconds;
                     stale = if now > last { 0 } else { stale + 1 };
                     last = now;
                     // Başlangıçta sık, sonra kare akışı 1 sn durduğunda.
@@ -283,7 +286,10 @@ impl Pipeline {
     }
 
     pub fn stderr_tail(&self) -> String {
-        self.stderr.lock().unwrap().clone()
+        self.stderr
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Kaynakların son seviyeleri (0–1): sistem sesi, mikrofon sırasıyla.
@@ -360,7 +366,7 @@ async fn write_audio(
     let start = now_ticks() - AUDIO_LEAD;
     mixer
         .lock()
-        .unwrap()
+        .unwrap_or_else(|e| e.into_inner())
         .set_start(ticks_to_frames(start - origin));
     let mut interval = tokio::time::interval(Duration::from_millis(10));
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);

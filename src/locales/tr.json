@@ -385,7 +385,8 @@
     "discordNetwork": "Discord'a ulaşılamadı. İnternet bağlantını kontrol et.",
     "captionsNoAudio": "Bu bölümün sesi okunamadı (videoda ses olmayabilir).",
     "captionsFailed": "Konuşma yazıya dökülemedi.",
-    "captionsCanceled": "Altyazı iptal edildi."
+    "captionsCanceled": "Altyazı iptal edildi.",
+    "encoderUnavailable": "Seçilen kodlayıcı bu bilgisayarda açılamadı. Kayıt ayarlarında \"Otomatik\"i seç ya da ekran kartı sürücünü güncelle."
   },
   "sidebar": {
     "madeBy": "Yapımcı",
@@ -1727,7 +1728,11 @@
     "noFrames": "Görüntü gelmiyor. Kaydedilen pencere simge durumunda ya da ekran kilitli olabilir; pencereyi aç.",
     "countdown": "Başlamadan önce 3-2-1 say",
     "minimizeOnStart": "Kayıt başlayınca DownKit'i küçült",
-    "minimizeOnStartHint": "Ekran kaydında DownKit'in kendisi videoya girmesin."
+    "minimizeOnStartHint": "Ekran kaydında DownKit'in kendisi videoya girmesin.",
+    "screenMissing": "Seçili ekran artık bağlı değil. Kayıt ayarlarından başka bir ekran seç.",
+    "lowDisk": "Diskte yer azalıyor. Dolarsa kayıt kendiliğinden durup kaydedilir.",
+    "cpuHint": "Bu bilgisayarda kayıt işlemciyle yapılıyor. Oyun ya da kayıt takılırsa ayarı hafiflet.",
+    "cpuHintApply": "30 fps · 1080p yap"
   },
   "themes": {
     "midnight": {

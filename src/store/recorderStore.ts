@@ -18,6 +18,8 @@ interface RecorderStore {
   encoder: EncoderInfo | null;
   /** O an sürmekte olan istek (düğme "Başlatılıyor…" göstersin). */
   pending: RecorderPending;
+  /** Anlık tekrar tarafında süren istek (kayıttan bağımsız). */
+  replayPending: RecorderPending;
   error: LocalizedError | null;
   /** Hata olmayan kısa bilgi (ör. anlık tekrar kapalıyken kaydet'e basıldı). */
   notice: string | null;
@@ -50,6 +52,7 @@ export const useRecorderStore = create<RecorderStore>((set) => ({
   sources: null,
   encoder: null,
   pending: null,
+  replayPending: null,
   error: null,
   notice: null,
   lastSaved: null,

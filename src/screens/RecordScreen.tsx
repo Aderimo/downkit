@@ -86,7 +86,10 @@ export function RecordScreen({
       ) : null}
 
       {notice ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-[var(--dk-accent)]/30 bg-[var(--dk-accent)]/10 px-4 py-3 text-sm">
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-2xl border border-[var(--dk-accent)]/30 bg-[var(--dk-accent)]/10 px-4 py-3 text-sm"
+        >
           <Info size={18} className="shrink-0 text-[var(--dk-accent-hover)]" />
           <p className="min-w-0 flex-1">{notice}</p>
           <button

@@ -9,6 +9,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import i18n from "../i18n";
 import { formatDuration } from "./format";
 import { localizeError } from "./errors";
+import { backendTextIn } from "./backendText";
 import { logEvent } from "./log";
 import { showHud, type HudKind } from "./hud";
 import { playChime } from "./chime";
@@ -33,6 +34,7 @@ import {
   toAccelerator,
 } from "./recorderLogic";
 import {
+  hotkeyAltgrDown,
   hotkeyUnwatch,
   hotkeyUnwatchAll,
   hotkeyWatch,
@@ -95,13 +97,23 @@ const lengthLabel = replayLengthText;
 
 /** Pencere arkadaysa (oyun, başka program) köşede kısa bilgi gösterir. */
 async function feedback(kind: HudKind, title: string, detail?: string | null) {
-  if (!(await isWindowFocused())) await showHud(kind, title, detail);
+  // Hatalar pencere öndeyken de gösterilir: kullanıcı başka bir sayfadayken
+  // (hata yalnızca Kayıt sayfasında yazıyordu) kısayolla başlatma sessizce başarısız olmasın.
+  if (kind === "error" || !(await isWindowFocused())) await showHud(kind, title, detail);
 }
 
 /** Kayıt klasörü: ayarlardaki ya da Videolar\DownKit\Kayıtlar. */
 export async function resolveOutputDir(): Promise<string> {
-  const custom = getRecorderSettings().outputDir;
-  const dir = custom ?? (await recorderDefaultDir(t("recorder.folderName")));
+  const settings = getRecorderSettings();
+  const custom = settings.outputDir;
+  // Klasör adı ilk kullanımda sabitlenir: arayüz dili değişince kayıtlar
+  // "Kayıtlar" ile "Recordings" arasında bölünmesin, kütüphane boş görünmesin.
+  let folder = settings.defaultFolderName;
+  if (!folder) {
+    folder = t("recorder.folderName");
+    useRecorderSettings.getState().update({ defaultFolderName: folder });
+  }
+  const dir = custom ?? (await recorderDefaultDir(folder));
   if (store().outputDir !== dir) patch({ outputDir: dir });
   return dir;
 }
@@ -126,7 +138,7 @@ function resolveCapture(
   if (settings.source.kind === "monitors") {
     const monitors = resolveMonitors(settings.source.numbers, sources);
     if (monitors.length === 0) {
-      throw { code: "recorderSourceMissing", message: t("recorder.sourceMissing") };
+      throw { message: t("recorder.screenMissing") };
     }
     // Tek ekran kaldıysa (öteki çıkarıldı) hızlı tek ekran yoluna düşülür.
     if (monitors.length === 1) {
@@ -138,7 +150,14 @@ function resolveCapture(
     };
   }
   const item = resolveSource(settings.source, sources);
-  if (!item) throw { code: "recorderSourceMissing", message: t("recorder.sourceMissing") };
+  if (!item) {
+    throw {
+      message:
+        settings.source.kind === "window"
+          ? t("recorder.sourceMissing")
+          : t("recorder.screenMissing"),
+    };
+  }
   return {
     target: captureTarget(item),
     folderFallback: isMonitor(item) ? monitorLabel(item, t) : null,
@@ -203,7 +222,7 @@ let prewarming = false;
  * (FFmpeg yoksa indirir). Sonuç diskte saklandığı için kayıt anında beklenmez;
  * eskiden ilk kayıt ve her sürücü güncellemesinden sonraki kayıt geç başlıyordu. */
 export async function prewarmRecorder(): Promise<void> {
-  if (prewarming || isRecorderActive() || store().pending) return;
+  if (prewarming || isRecorderActive() || store().pending || store().replayPending) return;
   prewarming = true;
   patch({ preparing: true });
   try {
@@ -271,16 +290,27 @@ function announceAudioIssues(audio: AudioState[] | undefined) {
 
 /** Tek seferde bir kayıt işlemi. Başka biri sürerken basılan kısayol sessizce
  * yutulmaz: kullanıcıya beklemesi söylenir. Başarılıysa true. */
+/** Kayıt (başlat/durdur) ve anlık tekrar (aç/kapat/kaydet) birbirini beklemez:
+ * eskiden anlık tekrar açılırken kayıt düğmesi sessizce hiçbir şey yapmıyordu. */
+const GROUP: Record<NonNullable<RecorderPending>, "record" | "replay"> = {
+  record: "record",
+  stop: "record",
+  replay: "replay",
+  save: "replay",
+};
+
 async function run(
-  kind: RecorderPending,
+  kind: NonNullable<RecorderPending>,
   action: () => Promise<void>,
   fallbackKey: string,
 ): Promise<boolean> {
-  if (store().pending) {
+  const field = GROUP[kind] === "record" ? "pending" : "replayPending";
+  if (store()[field]) {
+    patch({ notice: t("recorder.hud.busy") });
     void feedback("info", t("recorder.hud.busy"));
     return false;
   }
-  patch({ pending: kind, error: null, notice: null });
+  patch({ [field]: kind, error: null, notice: null });
   try {
     await action();
     return true;
@@ -291,7 +321,7 @@ async function run(
     void feedback("error", error.message);
     return false;
   } finally {
-    patch({ pending: null });
+    patch({ [field]: null });
     await syncStatus();
   }
 }
@@ -546,10 +576,15 @@ function enqueue(task: () => Promise<void>): Promise<void> {
 /** Tek kısayolu Windows'a kaydeder. Başka program tutuyorsa false. */
 async function registerOne(key: RecorderHotkey, accelerator: string): Promise<boolean> {
   try {
+    const ctrlAlt = /ctrl|control/i.test(accelerator) && /alt/i.test(accelerator);
     await register(accelerator, (event) => {
       if (event.state !== "Pressed") return;
-      patch({ lastHotkey: { key, at: Date.now() } });
-      void HOTKEY_ACTIONS[key]();
+      void (async () => {
+        // AltGr Windows'a Ctrl+Alt olarak gelir: Türkçe Q'da "@" yazmak kaydı başlatmasın.
+        if (ctrlAlt && (await hotkeyAltgrDown().catch(() => false))) return;
+        patch({ lastHotkey: { key, at: Date.now() } });
+        void HOTKEY_ACTIONS[key]();
+      })();
     });
     return true;
   } catch {
@@ -641,7 +676,10 @@ async function registerNow(hotkeys: RecorderSettings["hotkeys"]): Promise<void> 
 
 /** Kısayol atanırken sistem geneli kısayollar geçici olarak kaldırılır; yoksa
  * atanan tuşa basınca Windows onu yakalar ve sayfa hiç görmez. */
+let pauseCount = 0;
+
 export function pauseHotkeys(): Promise<void> {
+  pauseCount++;
   return enqueue(async () => {
     paused = true;
     await unregisterAll().catch(() => {});
@@ -652,6 +690,10 @@ export function pauseHotkeys(): Promise<void> {
 }
 
 export function resumeHotkeys(): Promise<void> {
+  // Aynı anda iki kısayol düzenleyici açıksa, biri kapanınca öteki hâlâ tuş
+  // beklerken kısayollar geri kurulmasın (basılan birleşim eylemi tetiklerdi).
+  pauseCount = Math.max(0, pauseCount - 1);
+  if (pauseCount > 0) return queue;
   return enqueue(async () => {
     paused = false;
     await registerNow(getRecorderSettings().hotkeys);
@@ -682,6 +724,16 @@ let initialized = false;
 export async function initRecorder(): Promise<void> {
   if (initialized) return;
   initialized = true;
+  try {
+    await initRecorderOnce();
+  } catch (err) {
+    // Yarıda kalan kurulum bir sonraki çağrıda yeniden denensin.
+    initialized = false;
+    throw err;
+  }
+}
+
+async function initRecorderOnce(): Promise<void> {
   await onRecorderStatus((status) => {
     patch({ status });
     announceAudioIssues(status.audio);
@@ -697,9 +749,10 @@ export async function initRecorder(): Promise<void> {
   await onRecorderSaved((saved) => onSaved(saved));
   await onRecorderError((e) => {
     logEvent("error", `Kayıt (${e.kind}): ${e.message}`, e.detail);
-    patch({ error: { message: e.message, detail: e.detail } });
+    const message = backendTextIn(i18n.language ?? "tr", e.message);
+    patch({ error: { message, detail: e.detail } });
     void syncStatus();
-    void feedback("error", e.message);
+    void feedback("error", message);
   });
   await syncStatus();
   useRecorderStore.subscribe((next, prev) => {
@@ -733,6 +786,8 @@ const GAME_POLL_MS = 4000;
 /** Kendiliğinden açtığımız anlık tekrarın oyunu: kapanınca anlık tekrar da kapanır. */
 let autoGame: { exe: string; name: string } | null = null;
 let watching = false;
+let gameBackoff = GAME_POLL_MS;
+let gameRetryAt = 0;
 
 async function watchGames(): Promise<void> {
   if (watching || !getRecorderSettings().replayOnGame) return;
@@ -751,13 +806,20 @@ async function watchGames(): Promise<void> {
       }
       return;
     }
-    if (replay || recording || store().pending) return;
+    if (replay || recording || store().pending || store().replayPending) return;
+    if (Date.now() < gameRetryAt) return;
     const game = await recorderFullscreenApp();
     if (!game) return;
     await startReplay();
     if (store().status.replay) {
       autoGame = game;
+      gameBackoff = GAME_POLL_MS;
       void feedback("replayOn", t("recorder.hud.gameDetected", { name: game.name }));
+    } else {
+      // Açılamadı: oyunun üstünde 4 saniyede bir hata göstermemek için giderek
+      // daha seyrek denenir (en çok 5 dakikada bir).
+      gameBackoff = Math.min(gameBackoff * 2, 5 * 60_000);
+      gameRetryAt = Date.now() + gameBackoff;
     }
   } catch {
     // Tauri dışında ya da sorgu başarısızsa sessizce geçilir; bir sonraki turda yeniden denenir.

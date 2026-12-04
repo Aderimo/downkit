@@ -20,7 +20,7 @@ use tauri::{AppHandle, Emitter};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RMENU, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetMessageW, PeekMessageW, PostThreadMessageW,
@@ -65,9 +65,17 @@ fn is_down(key: VIRTUAL_KEY) -> bool {
     (unsafe { GetAsyncKeyState(key.0 as i32) } as u16) & 0x8000 != 0
 }
 
-/// Basılı değiştiriciler; Windows tuşu basılıysa `None` (Win+Alt+F, Alt+F sayılmasın).
+/// AltGr (sağ Alt) basılı mı. Türkçe Q, Almanca gibi düzenlerde AltGr, Windows'a
+/// Ctrl+Alt olarak gelir: `@`, `€`, `|` yazarken Ctrl+Alt kısayolları (ör. kaydı
+/// başlat/durdur) tetiklenmesin.
+pub fn altgr_down() -> bool {
+    is_down(VK_RMENU)
+}
+
+/// Basılı değiştiriciler; Windows tuşu ya da AltGr basılıysa `None` (Win+Alt+F,
+/// Alt+F sayılmasın; AltGr ile yazılan karakter kısayol sayılmasın).
 fn modifier_bits() -> Option<u8> {
-    if is_down(VK_LWIN) || is_down(VK_RWIN) {
+    if is_down(VK_LWIN) || is_down(VK_RWIN) || altgr_down() {
         return None;
     }
     Some(
@@ -84,6 +92,12 @@ fn check(msg: u32, vk: u32) -> Option<(AppHandle, String)> {
     // Kaldırılmakta olan eski bir kancanın olaylarını yok say (çift tetikleme olmasın).
     if st.thread_id != Some(unsafe { GetCurrentThreadId() }) {
         return None;
+    }
+    if matches!(msg, WM_KEYDOWN | WM_SYSKEYDOWN) {
+        // Kaçırılmış bırakmalar (kilit o an doluydu) temizlenir: yoksa o tuş bir
+        // daha hiç tetiklemezdi. Basılı tutulan tuşun tekrarları süzülmeye devam eder.
+        st.down
+            .retain(|&d| d == vk || is_down(VIRTUAL_KEY(d as u16)));
     }
     match msg {
         WM_KEYDOWN | WM_SYSKEYDOWN if !st.down.contains(&vk) => {
@@ -166,6 +180,30 @@ fn stop_hook(st: &mut HookState) {
     }
 }
 
+/// Windows, zamanında yanıt vermeyen düşük seviyeli kancayı haber vermeden
+/// kaldırabilir; kanca o zaman sessizce çalışmayı bırakırdı. İzlenen birleşim
+/// varken kanca ara ara yeniden kurulur.
+fn start_health_check() {
+    static STARTED: OnceLock<()> = OnceLock::new();
+    STARTED.get_or_init(|| {
+        thread::spawn(|| loop {
+            thread::sleep(std::time::Duration::from_secs(60));
+            if let Ok(mut st) = state().lock() {
+                if st.thread_id.is_some() && !st.watched.is_empty() {
+                    stop_hook(&mut st);
+                    let _ = start_hook(&mut st);
+                }
+            }
+        });
+    });
+}
+
+/// AltGr şu an basılı mı (normal kısayol kaydı tetiklenince bakılır).
+#[tauri::command]
+pub fn hotkey_altgr_down() -> bool {
+    altgr_down()
+}
+
 /// Birleşimi kancayla izlemeye başlar; tuşa basılınca `downkit-hotkey` olayı
 /// eylem adıyla yayınlanır. Aynı eylem yeniden izlenirse birleşimi güncellenir.
 #[tauri::command]
@@ -176,6 +214,7 @@ pub fn hotkey_watch(app: AppHandle, action: String, accelerator: String) -> Resu
         .lock()
         .map_err(|_| AppError::new("Klavye kancasına ulaşılamadı.", None))?;
     start_hook(&mut st)?;
+    start_health_check();
     st.app = Some(app);
     st.watched.insert(action, Combo { mods, vk });
     Ok(())

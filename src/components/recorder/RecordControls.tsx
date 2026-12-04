@@ -50,7 +50,7 @@ function useSourceLabel(): string {
   if (!sources) return "";
   if (source.kind === "monitors") {
     const monitors = resolveMonitors(source.numbers, sources);
-    if (monitors.length === 0) return t("recorder.sourceMissing");
+    if (monitors.length === 0) return t("recorder.screenMissing");
     if (monitors.length === 1) {
       const m = monitors[0];
       return `${monitorLabel(m, t)} · ${m.width}×${m.height}`;
@@ -59,7 +59,9 @@ function useSourceLabel(): string {
     return `${t("recorder.multiScreen", { count: monitors.length })} · ${bounds.width}×${bounds.height}`;
   }
   const item = resolveSource(source, sources);
-  if (!item) return t("recorder.sourceMissing");
+  if (!item) {
+    return source.kind === "window" ? t("recorder.sourceMissing") : t("recorder.screenMissing");
+  }
   if (isMonitor(item)) {
     return `${monitorLabel(item, t)} · ${item.width}×${item.height}`;
   }
@@ -273,6 +275,27 @@ function AudioRow({ kind, index }: { kind: "system" | "microphone"; index: numbe
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Ekran kartı kodlayıcısı yoksa kayıt işlemciyle yapılır; 60 fps ve tam
+ * çözünürlük zayıf bilgisayarda oyunu ve kaydı takıltır. Tek tıkla hafifletme önerilir. */
+function CpuHint() {
+  const { t } = useTranslation();
+  const encoder = useRecorderStore((s) => s.encoder);
+  const heavy = useRecorderSettings(
+    (s) => s.fps > 30 || s.maxHeight === null || s.maxHeight > 1080,
+  );
+  const update = useRecorderSettings((s) => s.update);
+  if (!encoder || encoder.hardware || !heavy) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--dk-border)] bg-[var(--dk-bg)]/40 px-3 py-2 text-xs">
+      <Cpu size={14} className="shrink-0 text-[var(--dk-text-muted)]" />
+      <p className="min-w-0 flex-1">{t("recorder.cpuHint")}</p>
+      <Button size="sm" variant="secondary" onClick={() => update({ fps: 30, maxHeight: 1080 })}>
+        {t("recorder.cpuHintApply")}
+      </Button>
     </div>
   );
 }
@@ -501,6 +524,16 @@ export function RecordCard() {
         </div>
       </div>
 
+      {recording?.lowDisk ? (
+        <p
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-[var(--dk-warning)]/50 bg-[var(--dk-warning)]/10 px-3 py-2 text-xs"
+        >
+          <TriangleAlert size={14} className="mt-0.5 shrink-0 text-[var(--dk-warning)]" />
+          {t("recorder.lowDisk")}
+        </p>
+      ) : null}
+
       {recording?.stalled ? (
         <p
           role="alert"
@@ -512,6 +545,8 @@ export function RecordCard() {
       ) : null}
 
       <AudioSources systemIndex={systemIndex} micIndex={micIndex} />
+
+      <CpuHint />
 
       <RecordInfo />
 
@@ -583,7 +618,7 @@ function ReplayLength({ disabled }: { disabled: boolean }) {
 export function ReplayCard() {
   const { t } = useTranslation();
   const replay = useRecorderStore((s) => s.status.replay);
-  const pending = useRecorderStore((s) => s.pending);
+  const pending = useRecorderStore((s) => s.replayPending);
   const seconds = useRecorderSettings((s) => s.replaySeconds);
   const onStartup = useRecorderSettings((s) => s.replayOnStartup);
   const onGame = useRecorderSettings((s) => s.replayOnGame);

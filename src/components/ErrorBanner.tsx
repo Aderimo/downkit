@@ -17,7 +17,10 @@ export function ErrorBanner({ message, detail, hint, onRetry, onDismiss }: Error
   const [showDetail, setShowDetail] = useState(false);
 
   return (
-    <div className="rounded-2xl border border-[var(--dk-error)]/40 bg-[var(--dk-error)]/10 p-4">
+    <div
+      role="alert"
+      className="rounded-2xl border border-[var(--dk-error)]/40 bg-[var(--dk-error)]/10 p-4"
+    >
       <div className="flex items-start gap-3">
         <AlertTriangle size={20} className="mt-0.5 shrink-0 text-[var(--dk-error)]" />
         <div className="min-w-0 flex-1">

@@ -786,6 +786,11 @@ export function onHotkeyHook(handler: (action: string) => void): Promise<Unliste
 }
 
 /** Açık ses kaynaklarının seviyeleri (0–1, saniyede 20): sistem sesi, mikrofon sırasıyla. */
+/** AltGr (sağ Alt) şu an basılı mı: AltGr ile karakter yazarken Ctrl+Alt kısayolları tetiklenmesin. */
+export function hotkeyAltgrDown(): Promise<boolean> {
+  return invoke("hotkey_altgr_down");
+}
+
 /** Kayıt öncesi ses testini başlatır (`options`) ya da durdurur (null). */
 export function recorderAudioMonitor(options: AudioOptions | null): Promise<void> {
   return invoke("recorder_audio_monitor", { options });

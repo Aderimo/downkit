@@ -124,6 +124,8 @@ export interface RecorderStatus {
     hasAudio: boolean;
     /** Birkaç saniyedir hiç kare gelmedi (pencere simge durumunda, ekran kilitli…). */
     stalled?: boolean;
+    /** Kayıt diskinde yer azaldı (dolunca kayıt kendiliğinden durup kaydedilir). */
+    lowDisk?: boolean;
   } | null;
   replay: { bufferedSeconds: number; seconds: number; encoder: string } | null;
   /** Açık oturumun ses kaynakları (yoksa boş). */

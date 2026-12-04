@@ -169,6 +169,32 @@ export const BACKEND_TEXT_EN: Record<string, string> = {
   "Ses incelemesi çok uzun sürdü.": "The audio analysis took too long.",
   "Emoji resmi okunamadı.": "Couldn't read the emoji image.",
   "Emoji resmi kaydedilemedi.": "Couldn't save the emoji image.",
+  "Anlık tekrar durdu.": "Instant replay stopped.",
+  "Anlık tekrar zaten başlatılıyor.": "Instant replay is already starting.",
+  "Bu bir DownKit proje dosyası değil.": "This isn't a DownKit project file.",
+  "Diskte yer kalmadığı için kayıt durduruldu; o ana kadarki kısım kaydedildi.":
+    "The disk is full, so recording stopped; everything up to that point was saved.",
+  "Dosya çok büyük (en fazla 10 MB).": "The file is too large (10 MB at most).",
+  "Hareketli başlık oluşturulamadı.": "Couldn't create the animated title.",
+  "Kayıt beklenmedik biçimde durdu; o ana kadarki kısım kaydedildi.":
+    "Recording stopped unexpectedly; everything up to that point was saved.",
+  "Kayıt zaten başlatılıyor.": "Recording is already starting.",
+  "Otomatik kayıt yapılamadı.": "Couldn't autosave.",
+  "Proje dosyası bozuk.": "The project file is damaged.",
+  "Proje dosyası bulunamadı.": "Project file not found.",
+  "Proje dosyası okunamadı.": "Couldn't read the project file.",
+  "Proje dosyası çok büyük.": "The project file is too large.",
+  "Proje kaydedilemedi.": "Couldn't save the project.",
+  "Resim JPEG değil.": "The image isn't a JPEG.",
+  "Resim JPEG olarak gelmedi.": "The image didn't arrive as a JPEG.",
+  "Ses dosyası adı geçersiz.": "Invalid audio file name.",
+  "Ses dosyası kaydedilemedi.": "Couldn't save the audio file.",
+  "Ses dosyası okunamadı.": "Couldn't read the audio file.",
+  "Ses işleme çok uzun sürdü.": "Audio processing took too long.",
+  "Ses işlenemedi.": "Couldn't process the audio.",
+  "Yalnızca .downkit proje dosyaları açılabilir.": "Only .downkit project files can be opened.",
+  "Yalnızca .srt, .vtt, .json ve .cube dosyaları açılabilir.":
+    "Only .srt, .vtt, .json and .cube files can be opened.",
 };
 
 /** Arayüz İngilizceyse arka ucun Türkçe mesajını çevirir. */
