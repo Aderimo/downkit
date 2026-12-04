@@ -1603,7 +1603,8 @@
       "markedDetail": "Shows up on the editor timeline",
       "markerNeedsActive": "Start recording or instant replay to mark a moment",
       "gameDetected": "{{name}} opened: instant replay started",
-      "audioIssue": "Audio problem"
+      "audioIssue": "Audio problem",
+      "starting": "Starting recording…"
     },
     "hotkeyReady": "Working",
     "hotkeyDetected": "Detected",
@@ -1726,7 +1727,12 @@
     "noiseLight": "Light (never cuts speech)",
     "noiseStrong": "Strong (lowers the mic when you're not talking)",
     "micMono": "Make microphone mono",
-    "micMonoHint": "Turn on if your voice is only in one ear (audio interface mics)."
+    "micMonoHint": "Turn on if your voice is only in one ear (audio interface mics).",
+    "preparing": "Getting the recorder ready (first time only)…",
+    "noFrames": "No picture is coming in. The recorded window may be minimized or the screen locked; open the window.",
+    "countdown": "Count down 3-2-1 before starting",
+    "minimizeOnStart": "Minimize DownKit when recording starts",
+    "minimizeOnStartHint": "So DownKit itself doesn't end up in screen recordings."
   },
   "themes": {
     "midnight": {

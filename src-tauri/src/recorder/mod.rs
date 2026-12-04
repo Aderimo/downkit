@@ -48,6 +48,27 @@ use pipeline::{AudioPlan, Pipeline};
 use probe_cache::ProbeCache;
 
 const MAX_REPLAY_SECONDS: u32 = 600;
+
+/// Başlatma sürerken ikinci bir başlatma reddedilir: kilit başlatma boyunca
+/// tutulamadığı (uzun beklemeler) için ayrı bir işaret. Eskiden iki hızlı basış
+/// aynı MKV'ye yazan iki FFmpeg açabiliyordu.
+static STARTING_RECORDING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+static STARTING_REPLAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+struct StartGuard(&'static std::sync::atomic::AtomicBool);
+
+impl StartGuard {
+    fn take(flag: &'static std::sync::atomic::AtomicBool) -> Option<StartGuard> {
+        (!flag.swap(true, std::sync::atomic::Ordering::SeqCst)).then_some(StartGuard(flag))
+    }
+}
+
+impl Drop for StartGuard {
+    fn drop(&mut self) {
+        self.0.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
 const MAX_REPLAY_RESTARTS: u32 = 5;
 
 #[derive(Default)]
@@ -70,6 +91,7 @@ struct Recording {
     mkv: PathBuf,
     mp4: PathBuf,
     has_audio: bool,
+    started_at: std::time::Instant,
 }
 
 struct Replay {
@@ -181,6 +203,16 @@ pub struct EncoderInfo {
     hardware: bool,
 }
 
+impl EncoderInfo {
+    fn of(encoder: Encoder) -> EncoderInfo {
+        EncoderInfo {
+            encoder,
+            label: encoder.label(),
+            hardware: encoder.is_hardware(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedRecording {
@@ -207,6 +239,8 @@ struct RecordingStatus {
     bytes: u64,
     path: String,
     has_audio: bool,
+    /// Birkaç saniyedir hiç kare gelmedi (pencere simge durumunda, ekran kilitli…).
+    stalled: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -239,6 +273,10 @@ pub async fn recorder_sources(monitors_only: Option<bool>) -> Result<Sources, Ap
     // Ekran kaydı başlatılırken yalnızca ekranlar gerekir: bütün pencereleri ve ses
     // aygıtlarını taramak (exe adı, dosya açıklaması…) başlangıcı yavaşlatıyordu.
     let monitors_only = monitors_only.unwrap_or(false);
+    if !monitors_only {
+        // Kayıt ekranı açıldı: ekran/kart düzeni değişmiş olabilir.
+        gpu::invalidate();
+    }
     tokio::task::spawn_blocking(move || Sources {
         monitors: sources::list_monitors(),
         windows: if monitors_only {
@@ -344,12 +382,19 @@ async fn normalize_target(
         Some(ok) => ok,
         None => {
             // Giriş yolunu sınamak için her zaman bulunan işlemci kodlayıcısı yeter.
-            let ok = pipeline::probe(
-                ffmpeg_exe,
-                args::probe_args(target, Encoder::X264, false),
-                None,
-            )
-            .await;
+            // Başarısızsa bir kez daha denenir: UAC, kilit ekranı ya da oyunun tam
+            // ekrana geçişi gibi anlık bir durum ddagrab'ı kalıcı olarak kapatmasın.
+            let probe = || {
+                pipeline::probe(
+                    ffmpeg_exe,
+                    args::probe_args(target, Encoder::X264, false),
+                    None,
+                )
+            };
+            let ok = probe().await || {
+                tokio::time::sleep(Duration::from_millis(400)).await;
+                probe().await
+            };
             disk.set_dda_ok(disk_key, ok);
             disk.save(app);
             ok
@@ -388,10 +433,17 @@ fn needs_download(target: &CaptureTarget, encoder: Encoder, adapters: &[gpu::Ada
 }
 
 /// Otomatik seçimde deneme sırası: önce ekranı süren kartın kodlayıcısı (kareler
-/// kartta kalır), sonra öteki donanım kodlayıcıları, en son işlemci.
+/// kartta kalır), sonra öteki donanım kodlayıcıları, en son işlemci. Bilgisayarda
+/// o üreticinin kartı yoksa donanım kodlayıcısı hiç denenmez (her deneme bir
+/// FFmpeg süreci açıp saniyeler sürer).
 fn auto_order(target: &CaptureTarget, adapters: &[gpu::Adapter]) -> Vec<Encoder> {
     let display = display_vendor(target, adapters);
-    let mut order: Vec<Encoder> = Encoder::ALL.to_vec();
+    let present = |e: &Encoder| match e.vendor_id() {
+        None => true,
+        // Kart listesi okunamadıysa hepsi denenir.
+        Some(v) => adapters.is_empty() || adapters.iter().any(|a| a.vendor_id == v),
+    };
+    let mut order: Vec<Encoder> = Encoder::ALL.iter().copied().filter(present).collect();
     order.sort_by_key(|e| match (e.vendor_id(), display) {
         (Some(v), Some(d)) if v == d => 0,
         (Some(_), _) => 1,
@@ -408,6 +460,7 @@ async fn ensure_encoder(
     ffmpeg_exe: &Path,
     target: &CaptureTarget,
     preferred: Option<Encoder>,
+    exclude: Option<Encoder>,
 ) -> Result<Encoder, AppError> {
     // Çoklu ekranda kareler zaten belleğe iner (xstack): kodlayıcı seçimi
     // ddagrab yolundan bağımsızdır, tek ekran gibi ele alınır.
@@ -424,10 +477,13 @@ async fn ensure_encoder(
             .insert((dda, preferred), encoder);
         return Ok(encoder);
     }
-    let adapters = gpu::adapters();
+    let adapters = gpu::adapters_cached();
     let candidates = match preferred {
         Some(e) => vec![e],
-        None => auto_order(target, &adapters),
+        None => auto_order(target, &adapters)
+            .into_iter()
+            .filter(|e| Some(*e) != exclude)
+            .collect(),
     };
     for encoder in candidates {
         let download = needs_download(target, encoder, &adapters);
@@ -470,9 +526,18 @@ async fn prepare_video(
     app: &AppHandle,
     ffmpeg_exe: &Path,
     options: &mut CaptureOptions,
+    exclude: Option<Encoder>,
 ) -> Result<Encoder, AppError> {
-    let encoder = ensure_encoder(app, ffmpeg_exe, &options.target, options.video.encoder).await?;
-    options.video.download_frames = needs_download(&options.target, encoder, &gpu::adapters());
+    let encoder = ensure_encoder(
+        app,
+        ffmpeg_exe,
+        &options.target,
+        options.video.encoder,
+        exclude,
+    )
+    .await?;
+    options.video.download_frames =
+        needs_download(&options.target, encoder, &gpu::adapters_cached());
     Ok(encoder)
 }
 
@@ -485,12 +550,8 @@ pub async fn recorder_prepare(
     let ffmpeg_dir = ffmpeg::binary::ensure_ffmpeg(&app).await?;
     let ffmpeg_exe = ffmpeg_dir.join("ffmpeg.exe");
     let target = normalize_target(&app, &ffmpeg_exe, &target).await;
-    let encoder = ensure_encoder(&app, &ffmpeg_exe, &target, encoder).await?;
-    Ok(EncoderInfo {
-        encoder,
-        label: encoder.label(),
-        hardware: encoder.is_hardware(),
-    })
+    let encoder = ensure_encoder(&app, &ffmpeg_exe, &target, encoder, None).await?;
+    Ok(EncoderInfo::of(encoder))
 }
 
 /// Süreç başladıktan kısa süre sonra düşerse (ör. ekran kartı kodlayıcısı açılamadı)
@@ -519,9 +580,17 @@ async fn fail_fast(pipeline: Pipeline) -> Result<Pipeline, AppError> {
 /// unutulur; sonraki `ensure_encoder` yeniden dener.
 async fn forget_encoder(app: &AppHandle, ffmpeg_exe: &Path, options: &CaptureOptions) {
     let (dda, preferred) = (is_dda(&options.target), options.video.encoder);
-    state(app).lock().await.encoders.remove(&(dda, preferred));
+    {
+        let mut s = state(app).lock().await;
+        s.encoders.remove(&(dda, preferred));
+        // ddagrab kararı da yeniden verilsin (sürücü değişmiş olabilir).
+        if let CaptureTarget::Monitor { hmonitor, .. } = options.target {
+            s.dda_ok.remove(&hmonitor);
+        }
+    }
     let mut disk = ProbeCache::load(app, &probe_cache::current_key(ffmpeg_exe));
     disk.set_encoder(dda, preferred, None);
+    disk.forget_dda();
     disk.save(app);
 }
 
@@ -543,7 +612,11 @@ pub async fn recorder_start(
     name: String,
     by_app: Option<bool>,
     folder_fallback: Option<String>,
-) -> Result<(), AppError> {
+) -> Result<EncoderInfo, AppError> {
+    let Some(_guard) = StartGuard::take(&STARTING_RECORDING) else {
+        return Err(err("Kayıt zaten başlatılıyor.", None::<String>));
+    };
+    let began = std::time::Instant::now();
     if state(&app).lock().await.recording.is_some() {
         return Err(err("Zaten kayıt yapılıyor.", None::<String>));
     }
@@ -553,7 +626,7 @@ pub async fn recorder_start(
     // edilir ki denenen kodlayıcı ile gerçek kayıt aynı girişi kullansın).
     let mut options = options;
     options.target = normalize_target(&app, &ffmpeg_exe, &options.target).await;
-    let encoder = prepare_video(&app, &ffmpeg_exe, &mut options).await?;
+    let encoder = prepare_video(&app, &ffmpeg_exe, &mut options, None).await?;
 
     let dir = app_dir(
         PathBuf::from(&output_dir),
@@ -594,7 +667,7 @@ pub async fn recorder_start(
             )
             .await
             .map_err(|e| err("Kayıt başlatılamadı.", e))?;
-            fail_fast(pipeline).await
+            fail_fast(pipeline).await.map(|p| (p, encoder))
         }
     };
     let mut started = start(&options, encoder).await;
@@ -602,13 +675,23 @@ pub async fn recorder_start(
         // Hatırlanan kodlayıcı bayatlamış olabilir: bir kez yeniden denenir.
         let _ = tokio::fs::remove_file(&mkv).await;
         forget_encoder(&app, &ffmpeg_exe, &options).await;
-        if let Ok(fresh) = prepare_video(&app, &ffmpeg_exe, &mut options).await {
+        // Yalnızca açılamayan kodlayıcı dışındakiler denenir (hepsini baştan
+        // denemek başlangıcı saniyelerce uzatıyordu).
+        if let Ok(fresh) = prepare_video(&app, &ffmpeg_exe, &mut options, Some(encoder)).await {
             if fresh != encoder {
                 started = start(&options, fresh).await;
             }
         }
     }
-    let pipeline = started?;
+    let (pipeline, encoder) = started?;
+    crate::applog::append(
+        &app,
+        &[format!(
+            "[recording] {} ms içinde başladı · {}",
+            began.elapsed().as_millis(),
+            encoder.label()
+        )],
+    );
 
     let mut s = state(&app).lock().await;
     s.recording = Some(Recording {
@@ -616,9 +699,10 @@ pub async fn recorder_start(
         mkv,
         mp4,
         has_audio,
+        started_at: std::time::Instant::now(),
     });
     start_ticker(&app, &mut s);
-    Ok(())
+    Ok(EncoderInfo::of(encoder))
 }
 
 /// MKV'yi MP4'e aktarır; başarılıysa MKV silinir. Aktarılamazsa MKV kalır.
@@ -717,7 +801,10 @@ pub async fn replay_start(
     app: AppHandle,
     options: CaptureOptions,
     seconds: u32,
-) -> Result<(), AppError> {
+) -> Result<EncoderInfo, AppError> {
+    let Some(_guard) = StartGuard::take(&STARTING_REPLAY) else {
+        return Err(err("Anlık tekrar zaten başlatılıyor.", None::<String>));
+    };
     if state(&app).lock().await.replay.is_some() {
         return Err(err("Anlık tekrar zaten açık.", None::<String>));
     }
@@ -727,7 +814,7 @@ pub async fn replay_start(
     let ffmpeg_exe = ffmpeg_dir.join("ffmpeg.exe");
     let mut options = options;
     options.target = normalize_target(&app, &ffmpeg_exe, &options.target).await;
-    let encoder = prepare_video(&app, &ffmpeg_exe, &mut options).await?;
+    let encoder = prepare_video(&app, &ffmpeg_exe, &mut options, None).await?;
     let dir = paths::cache_dir(&app, "replay")?.join(Uuid::new_v4().simple().to_string());
     tokio::fs::create_dir_all(&dir)
         .await
@@ -738,7 +825,9 @@ pub async fn replay_start(
     if started.is_err() {
         // Hatırlanan kodlayıcı bayatlamış olabilir: bir kez yeniden denenir.
         forget_encoder(&app, &ffmpeg_exe, &options).await;
-        if let Ok(fresh) = prepare_video(&app, &ffmpeg_exe, &mut options).await {
+        // Yalnızca açılamayan kodlayıcı dışındakiler denenir (hepsini baştan
+        // denemek başlangıcı saniyelerce uzatıyordu).
+        if let Ok(fresh) = prepare_video(&app, &ffmpeg_exe, &mut options, Some(encoder)).await {
             if fresh != encoder {
                 encoder = fresh;
                 started = start_replay_pipeline(&ffmpeg_exe, &options, encoder, &dir, wrap).await;
@@ -777,7 +866,7 @@ pub async fn replay_start(
             if cross_gpu { " (kartlar arası)" } else { "" }
         )],
     );
-    Ok(())
+    Ok(EncoderInfo::of(encoder))
 }
 
 #[tauri::command]
@@ -893,12 +982,18 @@ pub async fn replay_save(
 
 async fn snapshot(s: &Recorder) -> Status {
     let recording = s.recording.as_ref().map(|r| {
-        let p = r.pipeline.progress.lock().unwrap().clone();
+        let p = r
+            .pipeline
+            .progress
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         RecordingStatus {
             seconds: p.seconds,
             bytes: p.bytes,
             path: r.mp4.to_string_lossy().into_owned(),
             has_audio: r.has_audio,
+            stalled: p.seconds <= 0.0 && r.started_at.elapsed() > Duration::from_secs(3),
         }
     });
     let replay = match &s.replay {
@@ -1353,10 +1448,11 @@ mod encoder_choice_tests {
         let order = auto_order(&monitor(7, true), &hybrid());
         assert_eq!(order[0], Encoder::Qsv);
         assert_eq!(*order.last().unwrap(), Encoder::X264);
-        // Ekranı süren kart bilinmiyorsa eski sıra korunur.
+        // Ekranı süren kart bilinmiyorsa eski sıra korunur (bilgisayarda
+        // olmayan AMD kartının kodlayıcısı hiç denenmez).
         assert_eq!(
             auto_order(&monitor(99, true), &hybrid()),
-            Encoder::ALL.to_vec()
+            vec![Encoder::Nvenc, Encoder::Qsv, Encoder::X264]
         );
     }
 
@@ -1385,4 +1481,61 @@ pub fn recorder_fullscreen_app() -> Option<sources::FullscreenApp> {
 #[tauri::command]
 pub fn recorder_app_running(exe: String) -> bool {
     sources::exe_has_window(&exe)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn adapter(vendor_id: u32, monitors: Vec<u64>) -> gpu::Adapter {
+        gpu::Adapter {
+            index: 0,
+            name: String::new(),
+            vendor_id,
+            dedicated_mb: 0,
+            driver: String::new(),
+            monitors,
+        }
+    }
+
+    fn monitor(hmonitor: u64) -> CaptureTarget {
+        CaptureTarget::Monitor {
+            hmonitor,
+            dda_index: Some(0),
+            width: 1920,
+            height: 1080,
+        }
+    }
+
+    #[test]
+    fn olmayan_kartin_kodlayicisi_denenmez() {
+        // Yalnızca Intel kartı olan dizüstü: NVENC ve AMF denenmez.
+        let order = auto_order(&monitor(7), &[adapter(gpu::VENDOR_INTEL, vec![7])]);
+        assert_eq!(order, vec![Encoder::Qsv, Encoder::X264]);
+    }
+
+    #[test]
+    fn ekrani_suren_kartin_kodlayicisi_once() {
+        let adapters = [
+            adapter(gpu::VENDOR_INTEL, vec![7]),
+            adapter(gpu::VENDOR_NVIDIA, vec![]),
+        ];
+        let order = auto_order(&monitor(7), &adapters);
+        assert_eq!(order, vec![Encoder::Qsv, Encoder::Nvenc, Encoder::X264]);
+    }
+
+    #[test]
+    fn kart_listesi_okunamazsa_hepsi_denenir() {
+        assert_eq!(auto_order(&monitor(7), &[]).len(), Encoder::ALL.len());
+    }
+
+    #[test]
+    fn baslatma_isareti_ikinci_baslatmayi_engeller() {
+        static FLAG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        let first = StartGuard::take(&FLAG);
+        assert!(first.is_some());
+        assert!(StartGuard::take(&FLAG).is_none());
+        drop(first);
+        assert!(StartGuard::take(&FLAG).is_some());
+    }
 }

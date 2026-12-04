@@ -386,6 +386,8 @@ async fn write_audio(
     }
 }
 
+const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// Yakalama + kodlayıcıyı tek karelik bir denemeyle sınar.
 pub async fn probe(ffmpeg: &Path, args: Vec<String>, nudge: Option<u64>) -> bool {
     let mut command = Command::new(ffmpeg);
@@ -411,7 +413,9 @@ pub async fn probe(ffmpeg: &Path, args: Vec<String>, nudge: Option<u64>) -> bool
             }
         }
     };
-    tokio::time::timeout(Duration::from_secs(15), wait)
+    // 5 sn: çalışan bir kodlayıcı ilk kareyi 1-2 sn içinde verir; eskiden 15 sn
+    // beklenip dört kodlayıcı sırayla denenince ilk kayıt bir dakikaya kadar gecikiyordu.
+    tokio::time::timeout(PROBE_TIMEOUT, wait)
         .await
         .unwrap_or(false)
 }

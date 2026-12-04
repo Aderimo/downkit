@@ -10,7 +10,7 @@ import type {
 import type { LocalizedError } from "../lib/errors";
 import type { RecorderHotkey } from "../lib/recorderSettings";
 
-export type RecorderPending = "record" | "replay" | "save" | null;
+export type RecorderPending = "record" | "stop" | "replay" | "save" | null;
 
 interface RecorderStore {
   status: RecorderStatus;
@@ -32,6 +32,10 @@ interface RecorderStore {
   hotkeyErrors: Partial<Record<RecorderHotkey, string>>;
   /** Windows'a kaydedilmiş, çalışan kısayollar. */
   activeHotkeys: RecorderHotkey[];
+  /** Kodlayıcı ön ısıtması sürüyor (ilk açılışta birkaç saniye). */
+  preparing: boolean;
+  /** Geri sayım (3, 2, 1); yoksa null. */
+  countdown: number | null;
   /** Kayıt öncesi ses testinin kaynakları (aygıt, sorun); test kapalıysa null. */
   monitorAudio: AudioState[] | null;
   /** Son basılan kısayol (sayfada "Algılandı" göstermek için). */
@@ -57,6 +61,8 @@ export const useRecorderStore = create<RecorderStore>((set) => ({
   activeHotkeys: [],
   lastHotkey: null,
   monitorAudio: null,
+  preparing: false,
+  countdown: null,
   patch: (patch) => set(patch),
 }));
 

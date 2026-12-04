@@ -1598,7 +1598,8 @@
       "markedDetail": "Düzenleyicide zaman çizelgesinde görünür",
       "markerNeedsActive": "İşaret için önce kayıt ya da anlık tekrar açık olmalı",
       "gameDetected": "{{name}} açıldı: anlık tekrar başladı",
-      "audioIssue": "Ses sorunu"
+      "audioIssue": "Ses sorunu",
+      "starting": "Kayıt başlatılıyor…"
     },
     "hotkeyReady": "Çalışıyor",
     "hotkeyDetected": "Algılandı",
@@ -1721,7 +1722,12 @@
     "noiseLight": "Hafif (konuşma hiç kesilmez)",
     "noiseStrong": "Güçlü (konuşmadığında mikrofonu kısar)",
     "micMono": "Mikrofonu tek kanal yap",
-    "micMonoHint": "Ses tek kulakta kalıyorsa aç (ses kartı mikrofonları)."
+    "micMonoHint": "Ses tek kulakta kalıyorsa aç (ses kartı mikrofonları).",
+    "preparing": "Kayıt hazırlanıyor (yalnızca ilk sefer)…",
+    "noFrames": "Görüntü gelmiyor. Kaydedilen pencere simge durumunda ya da ekran kilitli olabilir; pencereyi aç.",
+    "countdown": "Başlamadan önce 3-2-1 say",
+    "minimizeOnStart": "Kayıt başlayınca DownKit'i küçült",
+    "minimizeOnStartHint": "Ekran kaydında DownKit'in kendisi videoya girmesin."
   },
   "themes": {
     "midnight": {

@@ -424,6 +424,27 @@ export function RecorderSettingsCard() {
               label={t("recorder.showCursor")}
             />
           </label>
+          <label className="flex items-center justify-between gap-3 text-sm">
+            <span className="min-w-0">
+              <span className="block">{t("recorder.minimizeOnStart")}</span>
+              <span className="block text-[11px] text-[var(--dk-text-muted)]">
+                {t("recorder.minimizeOnStartHint")}
+              </span>
+            </span>
+            <Switch
+              checked={settings.minimizeOnStart}
+              onChange={(minimizeOnStart) => update({ minimizeOnStart })}
+              label={t("recorder.minimizeOnStart")}
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3 text-sm">
+            {t("recorder.countdown")}
+            <Switch
+              checked={settings.countdown}
+              onChange={(countdown) => update({ countdown })}
+              label={t("recorder.countdown")}
+            />
+          </label>
         </Group>
 
         <Group icon={<Volume2 size={16} />} title={t("recorder.audio")} tour="record-audio">

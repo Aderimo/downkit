@@ -30,6 +30,30 @@ fn wide(buffer: &[u16]) -> String {
     String::from_utf16_lossy(&buffer[..len])
 }
 
+/// Kart listesi bu süre bellekte tutulur: her kayıt başlangıcında DXGI taraması
+/// hibrit dizüstülerde uyuyan ekran kartını uyandırıp başlangıcı geciktiriyordu.
+const CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(120);
+static CACHE: std::sync::Mutex<Option<(std::time::Instant, Vec<Adapter>)>> =
+    std::sync::Mutex::new(None);
+
+/// Önbellekteki kart listesi (yoksa ya da eskidiyse yeniden okunur).
+pub fn adapters_cached() -> Vec<Adapter> {
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, list)) = cache.as_ref() {
+        if at.elapsed() < CACHE_TTL {
+            return list.clone();
+        }
+    }
+    let list = adapters();
+    *cache = Some((std::time::Instant::now(), list.clone()));
+    list
+}
+
+/// Ekran düzeni değişmiş olabilir (kaynak listesi yenilendi): sonraki okuma tazelenir.
+pub fn invalidate() {
+    *CACHE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 /// Yazılım (Microsoft Basic Render) sürücüsü dışındaki kartlar.
 pub fn adapters() -> Vec<Adapter> {
     let mut list = Vec::new();

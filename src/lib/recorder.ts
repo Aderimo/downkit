@@ -5,6 +5,7 @@
 
 import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { TrayIcon } from "@tauri-apps/api/tray";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import i18n from "../i18n";
 import { formatDuration } from "./format";
 import { localizeError } from "./errors";
@@ -158,9 +159,8 @@ async function buildOptions(
   const sources = monitorsOnly ? { ...previous, monitors: fresh.monitors } : fresh;
   patch({ sources });
   const { target, folderFallback } = resolveCapture(settings, sources);
-  // Her başlatmada sorulur: Rust tarafı sonucu bellekte ve diskte hatırladığı için
-  // anında döner, kodlayıcı seçimi değiştiyse de doğru kodlayıcı gösterilir.
-  patch({ encoder: await recorderPrepare(target, settings.encoder) });
+  // Kodlayıcı hazırlığı ayrıca sorulmaz: başlatma komutu kendisi yapar ve
+  // kullanılan kodlayıcıyı döndürür (eskiden hazırlık iki kez yapılıyordu).
   return {
     folderFallback,
     options: {
@@ -193,6 +193,30 @@ function audioOptions(settings: RecorderSettings) {
     microphoneMono: settings.microphoneMono,
     microphoneSeparate: settings.microphoneSeparate,
   };
+}
+
+// ——— Ön ısıtma ———
+
+let prewarming = false;
+
+/** Kodlayıcı ve ekran yakalama denemelerini kayıttan önce, arka planda yapar
+ * (FFmpeg yoksa indirir). Sonuç diskte saklandığı için kayıt anında beklenmez;
+ * eskiden ilk kayıt ve her sürücü güncellemesinden sonraki kayıt geç başlıyordu. */
+export async function prewarmRecorder(): Promise<void> {
+  if (prewarming || isRecorderActive() || store().pending) return;
+  prewarming = true;
+  patch({ preparing: true });
+  try {
+    const settings = getRecorderSettings();
+    const sources = store().sources ?? (await recorderSources(true));
+    const { target } = resolveCapture(settings, sources);
+    patch({ encoder: await recorderPrepare(target, settings.encoder) });
+  } catch {
+    // Kaynak yok ya da deneme başarısız: kayıt anında yeniden denenir ve hata orada gösterilir.
+  } finally {
+    prewarming = false;
+    patch({ preparing: false });
+  }
 }
 
 // ——— Kayıt öncesi ses testi ———
@@ -281,20 +305,28 @@ async function syncStatus() {
 }
 
 export async function startRecording(): Promise<void> {
-  resetRecordingMarkers();
+  if (store().pending === "record") {
+    void feedback("info", t("recorder.hud.busy"));
+    return;
+  }
+  // Oyundayken kısayola basılınca hemen bir işaret: başlatma bir-iki saniye
+  // sürebilir, kullanıcı tekrar basıp kaydı durdurmasın.
+  void feedback("info", t("recorder.hud.starting"));
   const ok = await run(
     "record",
     async () => {
+      resetRecordingMarkers();
       const settings = getRecorderSettings();
       const { options, folderFallback } = await buildOptions(settings);
       const dir = await resolveOutputDir();
-      await recorderStart(
+      const encoder = await recorderStart(
         options,
         dir,
         `${t("recorder.recordingPrefix")} ${fileStamp(new Date())}`,
         settings.byApp,
         folderFallback,
       );
+      patch({ encoder });
     },
     "recorder.startFailed",
   );
@@ -310,7 +342,37 @@ export async function startRecording(): Promise<void> {
 
 export async function stopRecording(): Promise<void> {
   // Sonuç (kaydedildi) `recorder-saved` olayıyla gelir.
-  await run("record", () => recorderStop().then(() => undefined), "recorder.stopFailed");
+  await run("stop", () => recorderStop().then(() => undefined), "recorder.stopFailed");
+}
+
+let countdownToken = 0;
+
+/** Kayıt ekranındaki büyük düğme: istenirse 3-2-1 sayar, ekran kaydında
+ * DownKit'i küçültür (kendini kaydetmesin), sonra başlatır. Sayım sırasında
+ * yeniden basmak iptal eder. */
+export async function toggleRecordingFromApp(): Promise<void> {
+  if (store().status.recording) return stopRecording();
+  if (store().countdown !== null) {
+    countdownToken++;
+    patch({ countdown: null });
+    return;
+  }
+  const settings = getRecorderSettings();
+  if (settings.countdown) {
+    const token = ++countdownToken;
+    for (const n of [3, 2, 1]) {
+      patch({ countdown: n });
+      await new Promise((r) => setTimeout(r, 1000));
+      if (token !== countdownToken) return;
+    }
+    patch({ countdown: null });
+  }
+  if (settings.minimizeOnStart && settings.source.kind !== "window") {
+    await getCurrentWindow()
+      .minimize()
+      .catch(() => {});
+  }
+  await startRecording();
 }
 
 export function toggleRecording(): Promise<void> {
@@ -323,7 +385,7 @@ export async function startReplay(): Promise<void> {
     "replay",
     async () => {
       const { options } = await buildOptions(settings);
-      await replayStart(options, settings.replaySeconds);
+      patch({ encoder: await replayStart(options, settings.replaySeconds) });
     },
     "recorder.replayFailed",
   );
@@ -658,6 +720,9 @@ export async function initRecorder(): Promise<void> {
   });
   if (getRecorderSettings().replayOnStartup && !store().status.replay) {
     void startReplay();
+  } else {
+    // Açılış yavaşlamasın diye biraz sonra.
+    setTimeout(() => void prewarmRecorder(), 4000);
   }
   setInterval(() => void watchGames(), GAME_POLL_MS);
 }

@@ -75,6 +75,10 @@ export interface RecorderSettings {
   noiseLevel: NoiseLevel;
   /** İki kanallı mikrofonu tek kanala indir (ses kartı girişleri). */
   microphoneMono: boolean;
+  /** Kayıt düğmesine basınca 3-2-1 geri sayım. */
+  countdown: boolean;
+  /** Ekran kaydı düğmeyle başlatılınca DownKit penceresi küçülsün (kendini kaydetmesin). */
+  minimizeOnStart: boolean;
   /** Eski sürümden gelen, mikrofonu kapalı kullanıcıya "açılsın mı?" ipucu bir kez gösterildi. */
   micHintSeen: boolean;
   /** Mikrofon dosyada ayrı ses izine de yazılsın (1. iz her şey, 2. iz yalnızca mikrofon). */
@@ -127,6 +131,8 @@ export const DEFAULT_RECORDER_SETTINGS: RecorderSettings = {
   noiseSuppression: false,
   noiseLevel: "light",
   microphoneMono: false,
+  countdown: false,
+  minimizeOnStart: true,
   micHintSeen: false,
   microphoneSeparate: false,
   byApp: true,
@@ -213,6 +219,8 @@ export function normalizeRecorderSettings(raw: unknown): RecorderSettings {
     noiseSuppression: bool(r.noiseSuppression, d.noiseSuppression),
     noiseLevel: r.noiseLevel === "strong" ? "strong" : "light",
     microphoneMono: bool(r.microphoneMono, d.microphoneMono),
+    countdown: bool(r.countdown, d.countdown),
+    minimizeOnStart: bool(r.minimizeOnStart, d.minimizeOnStart),
     // Yeni kurulumda mikrofon zaten açık: ipucu gerekmez.
     micHintSeen: bool(r.micHintSeen, !legacy),
     microphoneSeparate: bool(r.microphoneSeparate, d.microphoneSeparate),

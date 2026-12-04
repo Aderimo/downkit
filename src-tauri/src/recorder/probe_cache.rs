@@ -59,7 +59,7 @@ fn ffmpeg_stamp(ffmpeg_exe: &Path) -> String {
 pub fn current_key(ffmpeg_exe: &Path) -> String {
     format!(
         "{}#{}",
-        gpu::fingerprint(&gpu::adapters()),
+        gpu::fingerprint(&gpu::adapters_cached()),
         ffmpeg_stamp(ffmpeg_exe)
     )
 }
@@ -97,6 +97,11 @@ impl ProbeCache {
 
     pub fn set_dda_ok(&mut self, key: String, ok: bool) {
         self.dda_ok.insert(key, ok);
+    }
+
+    /// Ekran yakalama kararlarını unutur (sonraki başlatmada yeniden denenir).
+    pub fn forget_dda(&mut self) {
+        self.dda_ok.clear();
     }
 
     /// Yazılamazsa sessizce geçilir: önbellek yalnızca hız içindir.

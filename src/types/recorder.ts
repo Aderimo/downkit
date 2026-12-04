@@ -117,7 +117,14 @@ export interface AudioState {
 }
 
 export interface RecorderStatus {
-  recording: { seconds: number; bytes: number; path: string; hasAudio: boolean } | null;
+  recording: {
+    seconds: number;
+    bytes: number;
+    path: string;
+    hasAudio: boolean;
+    /** Birkaç saniyedir hiç kare gelmedi (pencere simge durumunda, ekran kilitli…). */
+    stalled?: boolean;
+  } | null;
   replay: { bufferedSeconds: number; seconds: number; encoder: string } | null;
   /** Açık oturumun ses kaynakları (yoksa boş). */
   audio?: AudioState[];

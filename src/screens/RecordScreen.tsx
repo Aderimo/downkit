@@ -7,6 +7,7 @@ import { RecordingsLibrary } from "../components/recorder/RecordingsLibrary";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { useRecorderStore } from "../store/recorderStore";
 import {
+  prewarmRecorder,
   refreshSources,
   resolveOutputDir,
   startAudioMonitor,
@@ -58,7 +59,7 @@ export function RecordScreen({
   useEffect(() => () => void stopAudioMonitor(), []);
 
   useEffect(() => {
-    void refreshSources();
+    void refreshSources().then(() => prewarmRecorder());
     resolveOutputDir().catch(() => {
       // Tarayıcı önizlemesinde klasör yok.
     });

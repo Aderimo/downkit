@@ -674,7 +674,7 @@ export function recorderStart(
   name: string,
   byApp: boolean,
   folderFallback?: string | null,
-): Promise<void> {
+): Promise<EncoderInfo> {
   return invoke("recorder_start", { options, outputDir, name, byApp, folderFallback });
 }
 
@@ -682,7 +682,7 @@ export function recorderStop(): Promise<SavedRecording> {
   return invoke("recorder_stop");
 }
 
-export function replayStart(options: CaptureOptions, seconds: number): Promise<void> {
+export function replayStart(options: CaptureOptions, seconds: number): Promise<EncoderInfo> {
   return invoke("replay_start", { options, seconds });
 }
 

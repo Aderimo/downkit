@@ -22,7 +22,12 @@ import {
   clampReplaySeconds,
   useRecorderSettings,
 } from "../../lib/recorderSettings";
-import { replayLengthText, saveReplay, toggleRecording, toggleReplay } from "../../lib/recorder";
+import {
+  replayLengthText,
+  saveReplay,
+  toggleRecordingFromApp,
+  toggleReplay,
+} from "../../lib/recorder";
 import { formatBytes, formatDuration } from "../../lib/format";
 import { openSoundSettings } from "../../lib/tauri-api";
 import {
@@ -428,7 +433,10 @@ export function RecordCard() {
   const encoder = useRecorderStore((s) => s.encoder);
   const settings = useRecorderSettings();
   const sourceLabel = useSourceLabel();
-  const busy = pending === "record";
+  const countdown = useRecorderStore((s) => s.countdown);
+  const preparing = useRecorderStore((s) => s.preparing);
+  const stopping = pending === "stop";
+  const busy = pending === "record" || stopping;
   const active = recording !== null;
   // Seviyeler açık kaynaklar sırasıyla gelir (oturum yokken kayıt öncesi ses testinden).
   const systemIndex = settings.systemAudio ? 0 : null;
@@ -439,7 +447,7 @@ export function RecordCard() {
       <div className="flex items-center gap-5">
         <button
           type="button"
-          onClick={() => void toggleRecording()}
+          onClick={() => void toggleRecordingFromApp()}
           disabled={busy}
           aria-label={active ? t("recorder.stop") : t("recorder.start")}
           title={active ? t("recorder.stop") : t("recorder.start")}
@@ -449,7 +457,14 @@ export function RecordCard() {
               : "border-[var(--dk-border-strong)] bg-[var(--dk-surface-2)] hover:border-[var(--dk-error)]"
           }`}
         >
-          {active ? (
+          {countdown !== null ? (
+            <span
+              className="font-mono text-4xl font-bold text-[var(--dk-error)]"
+              aria-live="assertive"
+            >
+              {countdown}
+            </span>
+          ) : active ? (
             <>
               <span className="absolute -inset-1.5 animate-pulse rounded-full border-2 border-[var(--dk-error)]/40" />
               <Square size={26} className="fill-[var(--dk-error)] text-[var(--dk-error)]" />
@@ -465,8 +480,12 @@ export function RecordCard() {
                 <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--dk-error)]" />
                 {t("recorder.recordingNow")}
               </span>
+            ) : stopping ? (
+              t("recorder.saving")
             ) : busy ? (
               t("recorder.starting")
+            ) : preparing ? (
+              t("recorder.preparing")
             ) : (
               t("recorder.ready")
             )}
@@ -481,6 +500,16 @@ export function RecordCard() {
           </p>
         </div>
       </div>
+
+      {recording?.stalled ? (
+        <p
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-[var(--dk-warning)]/50 bg-[var(--dk-warning)]/10 px-3 py-2 text-xs"
+        >
+          <TriangleAlert size={14} className="mt-0.5 shrink-0 text-[var(--dk-warning)]" />
+          {t("recorder.noFrames")}
+        </p>
+      ) : null}
 
       <AudioSources systemIndex={systemIndex} micIndex={micIndex} />
 
