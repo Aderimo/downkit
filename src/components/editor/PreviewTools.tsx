@@ -108,11 +108,17 @@ export function CompareOverlay({ sourceAspect }: { sourceAspect: number }) {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     let raf = 0;
+    let last = "";
     const draw = () => {
       raf = requestAnimationFrame(draw);
       const video = canvas
         .closest("[data-tour=editor-player]")
         ?.querySelector<HTMLVideoElement>("video");
+      // Görüntü ve ayar değişmediyse (video duruyor) yeniden çizilmez: duran
+      // videoda her ekran yenilemesinde çizmek boşuna ekran kartı harcıyordu.
+      const key = `${video?.currentTime}|${video?.readyState}|${splitRef.current}|${canvas.clientWidth}x${canvas.clientHeight}`;
+      if (key === last) return;
+      last = key;
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       const ratio = window.devicePixelRatio || 1;

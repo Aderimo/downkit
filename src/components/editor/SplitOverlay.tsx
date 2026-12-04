@@ -171,6 +171,8 @@ function PhonePreview({ layout, frame }: { layout: SplitLayout; frame: [number, 
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     let raf = 0;
+    let last = "";
+    let lastLayout: SplitLayout | null = null;
     const draw = () => {
       raf = requestAnimationFrame(draw);
       // İlk video ana oynatıcıdır (geçiş katmanının ikinci videosu ondan sonra gelir).
@@ -178,6 +180,11 @@ function PhonePreview({ layout, frame }: { layout: SplitLayout; frame: [number, 
         .closest("[data-tour=editor-player]")
         ?.querySelector<HTMLVideoElement>("video");
       const { width: W, height: H } = canvas;
+      // Duran videoda ve değişmeyen düzende aynı kare yeniden çizilmez.
+      const key = `${video?.currentTime}|${video?.readyState}|${W}x${H}`;
+      if (key === last && lastLayout === layoutRef.current) return;
+      last = key;
+      lastLayout = layoutRef.current;
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, W, H);
       if (!video || video.readyState < 2 || !video.videoWidth) return;

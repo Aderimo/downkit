@@ -163,6 +163,7 @@ function PixelPreview({ item, x, y }: { item: BlurItem; x: number; y: number }) 
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     let raf = 0;
+    let last = "";
     const draw = () => {
       raf = requestAnimationFrame(draw);
       const video = canvas
@@ -170,6 +171,10 @@ function PixelPreview({ item, x, y }: { item: BlurItem; x: number; y: number }) 
         ?.querySelector<HTMLVideoElement>("video");
       if (!video || video.readyState < 2 || !video.videoWidth) return;
       const r = rectRef.current;
+      // Duran videoda aynı kare yeniden çizilmez.
+      const key = `${video.currentTime}|${r.x}|${r.y}|${r.w}|${r.h}|${r.strength}`;
+      if (key === last) return;
+      last = key;
       const sw = r.w * video.videoWidth;
       const sh = r.h * video.videoHeight;
       const block = Math.round(8 + 24 * r.strength);
