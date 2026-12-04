@@ -67,7 +67,7 @@ pub fn log_write(app: AppHandle, lines: Vec<String>) {
 
 /// Son `max_lines` satır (eskiden yeniye).
 #[tauri::command]
-pub fn log_tail(app: AppHandle, max_lines: usize) -> String {
+pub async fn log_tail(app: AppHandle, max_lines: usize) -> String {
     let Some(dir) = log_dir(&app) else {
         return String::new();
     };

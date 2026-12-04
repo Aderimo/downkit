@@ -114,6 +114,6 @@ pub fn fingerprint(adapters: &[Adapter]) -> String {
 }
 
 #[tauri::command]
-pub fn recorder_gpus() -> Vec<Adapter> {
+pub async fn recorder_gpus() -> Vec<Adapter> {
     adapters()
 }

@@ -39,7 +39,7 @@ static SEQ: AtomicU64 = AtomicU64::new(0);
 static LATEST: Mutex<Option<HudMessage>> = Mutex::new(None);
 
 #[tauri::command]
-pub fn hud_current() -> Option<HudMessage> {
+pub async fn hud_current() -> Option<HudMessage> {
     LATEST.lock().ok().and_then(|m| m.clone())
 }
 
@@ -95,11 +95,15 @@ fn show_without_focus(window: &WebviewWindow) {
         // Tauri başka bir windows sürümü kullanıyor: tutamaç ham işaretçiyle aktarılır.
         let hwnd = windows::Win32::Foundation::HWND(raw.0);
         use windows::Win32::UI::WindowsAndMessaging::{
-            SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-            SW_SHOWNOACTIVATE,
+            SetWindowPos, ShowWindowAsync, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
+            SWP_NOMOVE, SWP_NOSIZE, SW_SHOWNOACTIVATE,
         };
+        // Pencere ana iş parçacığına ait; bu iş parçacığından eşzamanlı çağrı
+        // (ShowWindow/SetWindowPos) ana iş parçacığını BEKLER. Ana iş parçacığı o
+        // an meşgulse ikisi birbirini bekleyip program donuyordu (tepsiden "Çıkış"
+        // ve "Göster" çalışmıyordu). Eşzamansız sürümler beklemez.
         unsafe {
-            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            let _ = ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE);
             let _ = SetWindowPos(
                 hwnd,
                 Some(HWND_TOPMOST),
@@ -107,7 +111,7 @@ fn show_without_focus(window: &WebviewWindow) {
                 0,
                 0,
                 0,
-                SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
+                SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS,
             );
         }
         return;
@@ -122,9 +126,10 @@ fn hide_window(window: &WebviewWindow) {
     #[cfg(windows)]
     if let Ok(raw) = window.hwnd() {
         let hwnd = windows::Win32::Foundation::HWND(raw.0);
-        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_HIDE};
+        // Eşzamansız: ana iş parçacığını beklemez (bkz. show_without_focus).
         unsafe {
-            let _ = ShowWindow(hwnd, SW_HIDE);
+            let _ = ShowWindowAsync(hwnd, SW_HIDE);
         }
         return;
     }

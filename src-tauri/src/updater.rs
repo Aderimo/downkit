@@ -101,7 +101,7 @@ pub fn swap_script(pid: u32, kind: InstallKind, new_file: &Path, exe: &Path) -> 
 }
 
 #[tauri::command]
-pub fn app_update_kind() -> InstallKind {
+pub async fn app_update_kind() -> InstallKind {
     install_kind()
 }
 

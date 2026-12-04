@@ -70,6 +70,8 @@ impl Drop for StartGuard {
     }
 }
 const MAX_REPLAY_RESTARTS: u32 = 5;
+/// Anlık tekrar bu kadar süre hiç ilerlemezse takılmış sayılıp yeniden başlatılır.
+const REPLAY_STALL: Duration = Duration::from_secs(12);
 
 #[derive(Default)]
 pub struct RecorderState(Mutex<Recorder>);
@@ -116,6 +118,12 @@ struct Replay {
     /// Bu sürecin başladığı an: uzun süre sorunsuz çalıştıysa yeniden başlatma
     /// sayacı sıfırlanır (eskiden oturum boyunca 5 düşüşten sonra hiç açılmıyordu).
     started_at: std::time::Instant,
+    /// FFmpeg'in bildirdiği son süre ve o sürenin ilerlediği an: süreç açık ama
+    /// parça yazmıyorsa (açılışta masaüstü hazır değil, ekran kilitlendi) fark
+    /// edilip yeniden başlatılır. Eskiden anlık tekrar açık görünüp "kaydedilecek
+    /// bir şey yok" diyordu.
+    progress_seen: f64,
+    progress_at: std::time::Instant,
     /// Son kaydın alt sınırı (akış saniyesi) ve alındığı an: arabellek oradan
     /// yeniden sayılır.
     floor: f64,
@@ -1085,6 +1093,8 @@ pub async fn replay_start(
         encoder,
         restarts: 0,
         started_at: std::time::Instant::now(),
+        progress_seen: 0.0,
+        progress_at: std::time::Instant::now(),
         floor: 0.0,
         saved_at: None,
     });
@@ -1343,11 +1353,21 @@ fn start_ticker(app: &AppHandle, s: &mut Recorder) {
                 } else {
                     None
                 };
-                crashed_replay = if s
-                    .replay
-                    .as_ref()
-                    .is_some_and(|r| r.pipeline.exit_status().is_some())
-                {
+                if let Some(r) = s.replay.as_mut() {
+                    let seconds = r
+                        .pipeline
+                        .progress
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .seconds;
+                    if seconds > r.progress_seen + 0.01 {
+                        r.progress_seen = seconds;
+                        r.progress_at = std::time::Instant::now();
+                    }
+                }
+                crashed_replay = if s.replay.as_ref().is_some_and(|r| {
+                    r.pipeline.exit_status().is_some() || r.progress_at.elapsed() > REPLAY_STALL
+                }) {
                     s.replay.take()
                 } else {
                     None
@@ -1455,6 +1475,8 @@ async fn restart_replay(app: &AppHandle, replay: Replay) {
                     pipeline,
                     restarts: restarts + 1,
                     started_at: std::time::Instant::now(),
+                    progress_seen: 0.0,
+                    progress_at: std::time::Instant::now(),
                     // Yeni süreç yeni bir zaman çizgisi başlatır.
                     floor: 0.0,
                     saved_at: None,
@@ -1688,7 +1710,7 @@ fn is_own_recording(stem: &str) -> bool {
 
 /// Varsayılan kayıt klasörü: Videolar\DownKit\<ad> (eski kurulumda Videolar\DownKit).
 #[tauri::command]
-pub fn recorder_default_dir(app: AppHandle, folder: String) -> Result<String, AppError> {
+pub async fn recorder_default_dir(app: AppHandle, folder: String) -> Result<String, AppError> {
     let videos = app
         .path()
         .video_dir()
@@ -1761,13 +1783,13 @@ mod encoder_choice_tests {
 
 /// Öndeki tam ekran oyun (yoksa boş). Arayüz birkaç saniyede bir sorar.
 #[tauri::command]
-pub fn recorder_fullscreen_app() -> Option<sources::FullscreenApp> {
+pub async fn recorder_fullscreen_app() -> Option<sources::FullscreenApp> {
     sources::fullscreen_app()
 }
 
 /// Programın hâlâ açık bir penceresi var mı.
 #[tauri::command]
-pub fn recorder_app_running(exe: String) -> bool {
+pub async fn recorder_app_running(exe: String) -> bool {
     sources::exe_has_window(&exe)
 }
 

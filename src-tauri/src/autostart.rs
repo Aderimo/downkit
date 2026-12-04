@@ -56,7 +56,7 @@ fn value_of(name: &str) -> Option<String> {
 
 /// Açık mı: kayıt var ve bu programı gösteriyor (taşınmış eski kopyayı değil).
 #[tauri::command]
-pub fn autostart_get() -> bool {
+pub async fn autostart_get() -> bool {
     match (current_value(), command_line()) {
         (Some(value), Ok(expected)) => value.eq_ignore_ascii_case(&expected),
         _ => false,
@@ -75,9 +75,9 @@ pub fn migrate_old_value() {
 }
 
 #[tauri::command]
-pub fn autostart_set(enabled: bool) -> Result<bool, AppError> {
+pub async fn autostart_set(enabled: bool) -> Result<bool, AppError> {
     set_value(VALUE_NAME, enabled)?;
-    Ok(autostart_get())
+    Ok(autostart_get().await)
 }
 
 fn set_value(value_name: &str, enabled: bool) -> Result<(), AppError> {

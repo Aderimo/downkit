@@ -48,6 +48,43 @@ fn app_signature() -> &'static str {
     AUTHOR_SIGNATURE
 }
 
+/// Ana iş parçacığı (pencere ve tepsi menüsü) uzun süre yanıt vermezse günlüğe
+/// yazılır: "program donuyor, kapanmıyor" şikâyetinin nedenini görebilmek için.
+fn main_watchdog(app: tauri::AppHandle) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Arc;
+    std::thread::spawn(move || {
+        let beat = Arc::new(AtomicU64::new(0));
+        let mut sent = 0u64;
+        let mut stuck_logged = false;
+        loop {
+            sent += 1;
+            let (b, n) = (beat.clone(), sent);
+            if app
+                .run_on_main_thread(move || b.store(n, Ordering::SeqCst))
+                .is_err()
+            {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(15));
+            let answered = beat.load(Ordering::SeqCst) >= sent;
+            if !answered && !stuck_logged {
+                stuck_logged = true;
+                applog::append(
+                    &app,
+                    &["[uyarı] ana iş parçacığı 15 sn'dir yanıt vermiyor".into()],
+                );
+            } else if answered && stuck_logged {
+                stuck_logged = false;
+                applog::append(
+                    &app,
+                    &["[uyarı] ana iş parçacığı yeniden yanıt veriyor".into()],
+                );
+            }
+        }
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -81,6 +118,7 @@ pub fn run() {
             }
             // Pencere gizli kurulur (tauri.conf: visible=false); Windows açılışında
             // otomatik başlatıldıysa tepside kalır, yoksa hemen gösterilir.
+            main_watchdog(app.handle().clone());
             if let Some(window) = app.get_webview_window("main") {
                 window_state::restore(&window);
                 if !autostart::launched_by_autostart() {
@@ -252,8 +290,12 @@ pub fn run() {
             ..
         } if label == "main" => app.exit(0),
         tauri::RunEvent::Exit => {
-            // Kayıt sürüyorsa dosya düzgün kapatılıp MP4'e aktarılır.
-            tauri::async_runtime::block_on(recorder::shutdown(app));
+            // Kayıt sürüyorsa dosya düzgün kapatılıp MP4'e aktarılır; bu iş bir
+            // şeye takılırsa program yine de kapansın diye süre sınırı var.
+            let _ = tauri::async_runtime::block_on(tokio::time::timeout(
+                std::time::Duration::from_secs(tray::QUIT_DEADLINE_SECS - 5),
+                recorder::shutdown(app),
+            ));
         }
         _ => {}
     });

@@ -102,6 +102,7 @@ const lengthLabel = replayLengthText;
 async function feedback(kind: HudKind, title: string, detail?: string | null) {
   // Hatalar pencere öndeyken de gösterilir: kullanıcı başka bir sayfadayken
   // (hata yalnızca Kayıt sayfasında yazıyordu) kısayolla başlatma sessizce başarısız olmasın.
+  if (kind === "error" && quietErrors) return;
   if (kind === "error" || !(await isWindowFocused())) await showHud(kind, title, detail);
 }
 
@@ -216,6 +217,24 @@ function audioOptions(settings: RecorderSettings) {
     microphoneSeparate: settings.microphoneSeparate,
   };
 }
+
+/** Bilgisayar açılışında: masaüstü ve ekran kartı henüz hazır olmayabilir; anlık
+ * tekrar birkaç saniye sonra başlatılır, açılamazsa birkaç kez sessizce yeniden
+ * denenir (eskiden ilk denemede kalıyor ya da açık görünüp kaydetmiyordu). */
+async function startReplayOnBoot(): Promise<void> {
+  const delays = [3000, 10_000, 20_000, 40_000];
+  for (const [i, delay] of delays.entries()) {
+    await new Promise((r) => setTimeout(r, delay));
+    if (store().status.replay || !getRecorderSettings().replayOnStartup) return;
+    quietErrors = i < delays.length - 1;
+    await startReplay();
+    quietErrors = false;
+    if (store().status.replay) return;
+  }
+}
+
+/** Açılıştaki sessiz denemelerde hata köşede gösterilmez (son deneme gösterir). */
+let quietErrors = false;
 
 // ——— Ön ısıtma ———
 
@@ -842,7 +861,7 @@ async function initRecorderOnce(): Promise<void> {
     }
   });
   if (getRecorderSettings().replayOnStartup && !store().status.replay) {
-    void startReplay();
+    void startReplayOnBoot();
   } else {
     // Açılış yavaşlamasın diye biraz sonra.
     setTimeout(() => void prewarmRecorder(), 4000);

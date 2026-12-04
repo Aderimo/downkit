@@ -27,6 +27,15 @@ file is the same history for GitHub.
 - New Zoom tool with "Follow object" tracking.
 - Detached audio is kept on export and follows its clip on split/delete/duplicate.
 
+**Stability**
+
+- Tray "Quit"/"Show" could stop working after long uptime: window calls from background threads
+  no longer wait on the UI thread, several commands moved off it, shutdown has a time limit and
+  quitting always ends the process; a watchdog logs if the UI thread stops responding.
+- Instant replay that stalls (e.g. right after boot or a lock screen) restarts itself; at boot it
+  starts after a short delay and retries quietly.
+- Microphone warnings: once per recording, configurable silence delay, can be turned off.
+
 **General**
 
 - One-click updates: "Update now" downloads the new installer (or portable exe), verifies it

@@ -70,14 +70,28 @@ fn show_main<R: Runtime>(app: &AppHandle<R>) {
 /// Çıkıştan önce arayüze bekleyen ayar yazımını bitirmesi için kısa bir süre
 /// tanınır; arayüz cevap vermezse (gizli ya da donuksa) süre dolunca yine de
 /// çıkılır. Böylece "Çıkış"a basınca program her hâlükârda kapanır.
-fn request_quit<R: Runtime>(app: &AppHandle<R>) {
+fn request_quit(app: &AppHandle) {
     let _ = app.emit("tray-quit-requested", ());
     let handle = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(1200));
         handle.exit(0);
+        // Son çare: program bu sürede kapanamadıysa (ana iş parçacığı takılı,
+        // kayıt kapanmıyor) süreç sonlandırılır. Eskiden "Çıkış"a basınca hiçbir
+        // şey olmuyor, Görev Yöneticisi'nden kapatmak gerekiyordu. FFmpeg gibi
+        // alt süreçler iş nesnesiyle birlikte kapanır; yarım kayıt Kayıtlarım'dan
+        // onarılabilir.
+        std::thread::sleep(std::time::Duration::from_secs(QUIT_DEADLINE_SECS));
+        crate::applog::append(
+            &handle,
+            &["[çıkış] program zamanında kapanmadı; süreç sonlandırıldı".into()],
+        );
+        std::process::exit(0);
     });
 }
+
+/// Kapatma (kayıtları düzgün kapatıp kaydetme dahil) en çok bu kadar sürebilir.
+pub const QUIT_DEADLINE_SECS: u64 = 30;
 
 /// Arayüz ayarları diske yazdıktan sonra bunu çağırır; çıkışı bekletmez.
 /// (Süre aşımı sayacı da ayrıca çıkışı tetikler; iki çağrı zararsızdır.)

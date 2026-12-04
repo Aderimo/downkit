@@ -200,14 +200,18 @@ fn start_health_check() {
 
 /// AltGr şu an basılı mı (normal kısayol kaydı tetiklenince bakılır).
 #[tauri::command]
-pub fn hotkey_altgr_down() -> bool {
+pub async fn hotkey_altgr_down() -> bool {
     altgr_down()
 }
 
 /// Birleşimi kancayla izlemeye başlar; tuşa basılınca `downkit-hotkey` olayı
 /// eylem adıyla yayınlanır. Aynı eylem yeniden izlenirse birleşimi güncellenir.
 #[tauri::command]
-pub fn hotkey_watch(app: AppHandle, action: String, accelerator: String) -> Result<(), AppError> {
+pub async fn hotkey_watch(
+    app: AppHandle,
+    action: String,
+    accelerator: String,
+) -> Result<(), AppError> {
     let (mods, vk) =
         parse_combo(&accelerator).ok_or_else(|| AppError::new("Tanınmayan kısayol.", None))?;
     let mut st = state()
@@ -223,7 +227,7 @@ pub fn hotkey_watch(app: AppHandle, action: String, accelerator: String) -> Resu
 /// Tek eylemin izlemesini bırakır (normal kayıt devralınca çağrılır). İzlenen
 /// birleşim kalmadıysa kanca kaldırılır.
 #[tauri::command]
-pub fn hotkey_unwatch(action: String) {
+pub async fn hotkey_unwatch(action: String) {
     if let Ok(mut st) = state().lock() {
         st.watched.remove(&action);
         if st.watched.is_empty() {
@@ -235,7 +239,7 @@ pub fn hotkey_unwatch(action: String) {
 /// Bütün izlemeleri bırakır ve kancayı kaldırır (kısayollar baştan kurulurken
 /// ya da kısayol atanırken çağrılır).
 #[tauri::command]
-pub fn hotkey_unwatch_all() {
+pub async fn hotkey_unwatch_all() {
     if let Ok(mut st) = state().lock() {
         st.watched.clear();
         stop_hook(&mut st);

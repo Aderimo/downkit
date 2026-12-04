@@ -382,7 +382,7 @@ pub async fn captions_cancel() {
 
 /// Motor ve modelin indirilip indirilmediği (ilk kullanımda boyut uyarısı için).
 #[tauri::command]
-pub fn captions_ready(app: AppHandle, model: String) -> Result<bool, AppError> {
+pub async fn captions_ready(app: AppHandle, model: String) -> Result<bool, AppError> {
     let dir = whisper_dir(&app)?;
     Ok(dir.join("whisper-cli.exe").exists() && dir.join(model_file(&model)).exists())
 }

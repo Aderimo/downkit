@@ -26,9 +26,9 @@ use windows::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowTextW,
-    GetWindowThreadProcessId, IsIconic, IsWindowVisible, GWL_EXSTYLE, GW_OWNER,
-    MONITORINFOF_PRIMARY, WS_EX_TOOLWINDOW,
+    EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowThreadProcessId,
+    InternalGetWindowText, IsIconic, IsWindowVisible, GWL_EXSTYLE, GW_OWNER, MONITORINFOF_PRIMARY,
+    WS_EX_TOOLWINDOW,
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -308,7 +308,9 @@ unsafe extern "system" fn collect_window(hwnd: HWND, data: LPARAM) -> BOOL {
             return BOOL(1);
         }
         let mut title = [0u16; 512];
-        let len = GetWindowTextW(hwnd, &mut title);
+        // InternalGetWindowText pencereye ileti göndermez: yanıt vermeyen bir
+        // programın (ya da DownKit'in kendi) penceresinde beklenmez.
+        let len = InternalGetWindowText(hwnd, &mut title);
         if len <= 0 {
             return BOOL(1);
         }

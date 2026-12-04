@@ -39,7 +39,7 @@ fn only_ours(data: BTreeMap<String, String>) -> BTreeMap<String, String> {
 }
 
 #[tauri::command]
-pub fn prefs_load(app: tauri::AppHandle) -> Result<BTreeMap<String, String>, AppError> {
+pub async fn prefs_load(app: tauri::AppHandle) -> Result<BTreeMap<String, String>, AppError> {
     let path = prefs_path(&app)?;
     Ok(std::fs::read_to_string(path)
         .map(|text| only_ours(parse(&text)))
