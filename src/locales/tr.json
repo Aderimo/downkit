@@ -395,7 +395,8 @@
     "captionsCanceled": "Altyazı iptal edildi.",
     "encoderUnavailable": "Seçilen kodlayıcı bu bilgisayarda açılamadı. Kayıt ayarlarında \"Otomatik\"i seç ya da ekran kartı sürücünü güncelle.",
     "updateFailed": "Güncelleme indirilemedi. İnternet bağlantını kontrol et ya da sürüm sayfasından indir.",
-    "updateManual": "Bu kopya kendiliğinden güncellenemiyor; sürüm sayfasından indir."
+    "updateManual": "Bu kopya kendiliğinden güncellenemiyor; sürüm sayfasından indir.",
+    "noAudioTrack": "Bu dosyada ses yok; ses dosyasına dönüştürülemez."
   },
   "sidebar": {
     "madeBy": "Yapımcı",
@@ -2846,9 +2847,13 @@
     "title": "Dönüştürme",
     "subtitle": "Bilgisayarındaki bir video veya ses dosyasının formatını değiştir.",
     "videoFormats": "Video formatları",
-    "audioFormats": "Ses formatları (yalnızca ses)",
+    "audioFormats": "Ses formatları",
     "convertButton": "Dönüştür",
-    "summary": "{{from}} → {{to}}"
+    "summary": "{{from}} → {{to}}",
+    "modeVideo": "Video olarak",
+    "modeAudio": "Sadece sesi çıkar (MP3…)",
+    "extractAudio": "Videodaki sesi şu biçimde kaydet",
+    "noAudio": "Bu videoda ses yok; yalnızca video biçimlerine dönüştürülebilir."
   },
   "compress": {
     "title": "Sıkıştırma",

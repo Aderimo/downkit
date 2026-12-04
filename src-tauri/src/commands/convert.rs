@@ -35,8 +35,16 @@ pub async fn start_convert(app: AppHandle, request: ConvertRequest) -> Result<St
         &request.target_container,
     );
 
-    let mut args: Vec<String> = vec!["-y".into(), "-i".into(), request.input_path.clone()];
     let target = request.target_container.as_str();
+    // Sessiz videodan ses dosyası çıkmaz: FFmpeg'in anlaşılmaz hatası yerine açık söylenir.
+    if ffmpeg::convert::is_audio_target(target) && info.audio_codec.is_none() {
+        return Err(AppError::coded(
+            "noAudioTrack",
+            "Bu dosyada ses yok; ses dosyasına dönüştürülemez.",
+            None,
+        ));
+    }
+    let mut args: Vec<String> = vec!["-y".into(), "-i".into(), request.input_path.clone()];
     args.extend(
         if ffmpeg::convert::can_copy_streams(
             target,

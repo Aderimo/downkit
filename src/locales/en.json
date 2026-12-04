@@ -400,7 +400,8 @@
     "captionsCanceled": "Captions canceled.",
     "encoderUnavailable": "The chosen encoder couldn't be opened on this computer. Choose \"Automatic\" in the recording settings or update your graphics driver.",
     "updateFailed": "Couldn't download the update. Check your internet connection or download it from the release page.",
-    "updateManual": "This copy can't update itself; download it from the release page."
+    "updateManual": "This copy can't update itself; download it from the release page.",
+    "noAudioTrack": "This file has no audio, so it can't be converted to an audio file."
   },
   "sidebar": {
     "madeBy": "Made by",
@@ -2853,9 +2854,13 @@
     "title": "Convert",
     "subtitle": "Change the format of a video or audio file on your computer.",
     "videoFormats": "Video formats",
-    "audioFormats": "Audio formats (audio only)",
+    "audioFormats": "Audio formats",
     "convertButton": "Convert",
-    "summary": "{{from}} → {{to}}"
+    "summary": "{{from}} → {{to}}",
+    "modeVideo": "As video",
+    "modeAudio": "Extract audio only (MP3…)",
+    "extractAudio": "Save the video's audio as",
+    "noAudio": "This video has no audio; it can only be converted to video formats."
   },
   "compress": {
     "title": "Compress",

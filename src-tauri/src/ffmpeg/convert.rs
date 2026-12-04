@@ -151,6 +151,11 @@ fn args(items: &[&str]) -> Vec<String> {
 
 const AUDIO_TARGETS: [&str; 5] = ["mp3", "m4a", "aac", "wav", "flac"];
 
+/// Hedef yalnızca ses mi (videodan sesi çıkarma).
+pub fn is_audio_target(target: &str) -> bool {
+    AUDIO_TARGETS.contains(&target)
+}
+
 /// Kaynağın kodekleri hedef kapsayıcıya olduğu gibi sığıyorsa yeniden kodlamaya
 /// gerek yok: akışlar kopyalanır (ör. H.264 + AAC MKV → MP4). Saniyeler sürer ve
 /// kalite kaybı olmaz. Kodek adları ffprobe'un `codec_name` değerleridir.
@@ -173,7 +178,7 @@ pub fn can_copy_streams(target: &str, video: Option<&str>, audio: Option<&str>) 
 
 pub fn build_copy_args(target: &str) -> Vec<String> {
     let mut out = if AUDIO_TARGETS.contains(&target) {
-        args(&["-vn", "-c:a", "copy"])
+        args(&["-vn", "-sn", "-dn", "-c:a", "copy"])
     } else {
         // İlk görüntü + tüm ses akışları; altyazılar her kapsayıcıya sığmadığı için alınmaz.
         args(&["-map", "0:v:0", "-map", "0:a?", "-c", "copy"])
@@ -190,10 +195,10 @@ pub fn build_copy_args(target: &str) -> Vec<String> {
 /// seçilmeli: ör. WebM H.264 taşıyamaz, VP9 + Opus ister.
 pub fn build_codec_args(target_container: &str) -> Vec<String> {
     match target_container {
-        "mp3" => args(&["-vn", "-c:a", "libmp3lame", "-b:a", "192k"]),
-        "m4a" | "aac" => args(&["-vn", "-c:a", "aac", "-b:a", "192k"]),
-        "wav" => args(&["-vn", "-c:a", "pcm_s16le"]),
-        "flac" => args(&["-vn", "-c:a", "flac"]),
+        "mp3" => args(&["-vn", "-sn", "-dn", "-c:a", "libmp3lame", "-b:a", "192k"]),
+        "m4a" | "aac" => args(&["-vn", "-sn", "-dn", "-c:a", "aac", "-b:a", "192k"]),
+        "wav" => args(&["-vn", "-sn", "-dn", "-c:a", "pcm_s16le"]),
+        "flac" => args(&["-vn", "-sn", "-dn", "-c:a", "flac"]),
         "webm" => args(&[
             "-c:v",
             "libvpx-vp9",
@@ -288,7 +293,8 @@ mod tests {
 
     #[test]
     fn kopyalamada_ses_hedefi_goruntuyu_atar() {
-        assert_eq!(build_copy_args("m4a")[..3], ["-vn", "-c:a", "copy"]);
+        assert_eq!(build_copy_args("m4a")[..5], ["-vn", "-sn", "-dn", "-c:a", "copy"]);
+        assert!(is_audio_target("mp3") && !is_audio_target("mp4"));
         assert!(build_copy_args("mp4").contains(&"+faststart".to_string()));
     }
 
